@@ -85,15 +85,19 @@ esbuild.mjs               # 双通道构建
 npm install
 npm run typecheck     # tsc --noEmit
 npm run build         # 双通道 esbuild
-npm run smoke         # 冒烟测试（24 项：11 渲染 + 4 关键路径 + 3 重型 chunk + 6 解析器级）
-npm run layout-check  # headless Chrome 真实布局回归（需本机 Chrome/Edge，测虚拟列表行宽）
+npm run smoke         # 冒烟测试（25 项：11 渲染 + 5 关键路径 + 3 重型 chunk + 6 解析器级）
+npm run layout-check  # headless Chrome 真实布局回归（需本机 Chrome/Edge，测文本行宽 + 表格全量行数）
 npm run watch         # 开发监听
 npm run vsix          # clean + build + typecheck + smoke + layout-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.2.vsix`），用 `code --install-extension unipreview-1.1.2.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.3.vsix`），用 `code --install-extension unipreview-1.1.3.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.3
+- 修复 `.log` 「按表格查看」只显示前 5000 行的问题：`renderTable()` 中 `allLines.slice(0, 5000)` 硬截断导致 21054 行日志仅渲染 5000 行，与状态栏总数矛盾。改为对全量行做虚拟表格渲染（`VirtualGrid` 只渲染可见行，全量数据不会造成 DOM 爆炸）。
+- 新增表格行数回归：冒烟用例 `textlog-table`（6000 行验证 spacer 高度）+ `layout-check` 新增 21054 行真实 Chrome 表格视图测量。
 
 ### 1.1.2
 - 修复 `.log` 等文本预览「打开后行号在、正文空白」：`VirtualList` 的 spacer 被设为 `width:1px`，而每行容器 `left:0;right:0` 相对它定位，导致行宽被限制为 1px、内容被 `overflow:hidden` 裁到只剩首字符（行号 10/20/30 只显示首位即此因）。改为 `width:100%`。

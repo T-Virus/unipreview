@@ -139,6 +139,26 @@ try {
   dom.window.close();
 } catch (e) { console.log(`FAIL textlog-race throw: ${e.message}`); fail++; }
 
+// 额外路径 2c：表格视图不得硬截断行数（旧实现 slice(0,5000) 导致 21054 行日志只显示 5000 行）
+try {
+  const N = 6000;
+  const lines = Array.from({ length: N }, (_, i) => `10.0.0.${i % 255} - - [09/Dec/2026:21:35:36 +0800] "GET /a HTTP/1.1" 200 12 "ua one, ua two"`);
+  const { w, dom } = makeDom('textlog');
+  w.eval(fs.readFileSync(path.join(jsDir, 'textlog.js'), 'utf8'));
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: { kind: 'textlog', ext: 'log', encoding: 'utf8', totalBytes: 100000, totalLines: N, isLog: true, sniff: 'table', truncated: false }, meta: {} } }));
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'append', payload: { lines, index: 0, total: 1 }, meta: {} } }));
+  await new Promise((r) => setTimeout(r, 30));
+  const btn = w.document.querySelector('#uprev-toolbar button[data-id="sniff"]');
+  if (btn) btn.click();
+  await new Promise((r) => setTimeout(r, 30));
+  const heights = [...w.document.querySelectorAll('#uprev-root div')].map((d) => parseFloat(d.style.height) || 0);
+  const maxH = Math.max(0, ...heights);
+  const expected = N * 24; // VirtualGrid.rowH = 24
+  if (maxH === expected) { console.log(`PASS textlog-table   表格覆盖全部 ${N} 行 (spacer=${maxH}px)`); pass++; }
+  else { console.log(`FAIL textlog-table   spacer=${maxH}px expected=${expected}px (硬截断未修复?)`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL textlog-table   throw: ${e.message}`); fail++; }
+
 // 额外路径 3：重型 chunk（docx/pptx/mmd）加载不抛异常（真实渲染需 VS Code webview 环境）
 for (const type of ['docx', 'pptx', 'mmd']) {
   try {

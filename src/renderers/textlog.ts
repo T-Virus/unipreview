@@ -91,12 +91,15 @@ function renderTable(): void {
     const c = allLines.slice(0, 10).map((l) => l.split(d).length);
     return c.length > 2 && c.every((x) => x === c[0]) && c[0] > 1;
   }) || ',';
-  const rows = allLines.slice(0, 5000).map((l) => l.split(sep));
+  // 表格视图必须覆盖全部行：VirtualGrid 只渲染可见行，全量拆分不会造成 DOM 爆炸；
+  // 之前 slice(0,5000) 硬截断会让 21054 行日志只显示前 5000 行，与状态栏总数矛盾。
+  const rows = allLines.map((l) => l.split(sep));
   const box = document.createElement('div');
   box.style.cssText = 'flex:1 1 auto;min-height:0;';
   r.appendChild(box);
   grid = new VirtualGrid(box);
   grid.set(rows, Math.max(...rows.slice(0, 50).map((x) => x.length), 1));
+  updateStatus(allLines.length);
 }
 
 function render(): void {
