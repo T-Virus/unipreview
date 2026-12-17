@@ -1,0 +1,299 @@
+{
+  "name": "unipreview",
+  "displayName": "UniPreview - 统一资源预览",
+  "description": "一个插件统一承载 20+ 种项目资源预览：内置已有做增强不抢默认，内置没有从零补齐直接接管。纯前端离线渲染，零网络请求。",
+  "version": "1.1.0",
+  "publisher": "unipreview",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.84.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "preview",
+    "docx",
+    "xlsx",
+    "pptx",
+    "mermaid",
+    "drawio",
+    "eps",
+    "icon",
+    "markdown",
+    "pdf",
+    "offline"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "uPrev.docx",
+        "displayName": "UniPreview: Word 文档",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.docx"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.sheet",
+        "displayName": "UniPreview: 表格",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.{xlsx,xlsm,csv,tsv}"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.pptx",
+        "displayName": "UniPreview: 演示文稿",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.pptx"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.mmd",
+        "displayName": "UniPreview: Mermaid 图",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.{mermaid,mmd}"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.drawio",
+        "displayName": "UniPreview: Draw.io 图",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.{drawio,dio}"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.eps",
+        "displayName": "UniPreview: EPS 矢量图",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.{eps,epsf,epsi}"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.icon",
+        "displayName": "UniPreview: 图标资源",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.icon"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.md",
+        "displayName": "UniPreview: Markdown 增强",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.{md,markdown}"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.svg",
+        "displayName": "UniPreview: SVG 增强",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.svg"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.json",
+        "displayName": "UniPreview: JSON / YAML 树",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.{json,jsonc,jsonl,yaml,yml}"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.pdf",
+        "displayName": "UniPreview: PDF 兜底",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ]
+      },
+      {
+        "viewType": "uPrev.html",
+        "displayName": "UniPreview: HTML 沙箱预览",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.{html,htm}"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "uPrev.toggle",
+        "title": "Toggle Preview",
+        "category": "UniPreview"
+      },
+      {
+        "command": "uPrev.openTextPreview",
+        "title": "Open Text/Log Preview",
+        "category": "UniPreview"
+      },
+      {
+        "command": "uPrev.inspectImage",
+        "title": "Inspect Image (UniPreview)",
+        "category": "UniPreview"
+      },
+      {
+        "command": "uPrev.export",
+        "title": "Export Preview As...",
+        "category": "UniPreview"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "uPrev.toggle",
+        "key": "ctrl+shift+v",
+        "when": "editorTextFocus && uPrev.supported"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "uPrev.openTextPreview",
+          "when": "resourceExtname == .txt || resourceExtname == .log",
+          "group": "navigation"
+        },
+        {
+          "command": "uPrev.inspectImage",
+          "when": "resourceExtname == .png || resourceExtname == .jpg || resourceExtname == .jpeg || resourceExtname == .webp || resourceExtname == .gif || resourceExtname == .bmp || resourceExtname == .ico",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "uPrev.toggle",
+          "when": "uPrev.supported",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "uPrev.toggle",
+          "when": "uPrev.supported"
+        },
+        {
+          "command": "uPrev.openTextPreview",
+          "when": "resourceExtname == .txt || resourceExtname == .log"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "UniPreview",
+      "properties": {
+        "uPrev.pdf.fallback": {
+          "type": "boolean",
+          "default": true,
+          "description": "VS Code < 1.149 时使用 pdf.js 兜底渲染 PDF。"
+        },
+        "uPrev.md.mermaid": {
+          "type": "boolean",
+          "default": true,
+          "description": "Markdown 中启用 Mermaid 图渲染（按需懒加载 chunk）。"
+        },
+        "uPrev.sheet.maxRows": {
+          "type": "number",
+          "default": 5000,
+          "description": "表格预览最大行数，超出截断并提示。"
+        },
+        "uPrev.text.encoding": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "utf8",
+            "gbk",
+            "shiftjis",
+            "utf16le"
+          ],
+          "description": "文本/日志/CSV 编码；auto 为 BOM + 字节特征嗅探。"
+        },
+        "uPrev.md.remoteImages": {
+          "type": "boolean",
+          "default": false,
+          "description": "允许 Markdown 远程图片外链（默认关闭，保证离线与零网络请求）。"
+        },
+        "uPrev.text.maxBytes": {
+          "type": "number",
+          "default": 52428800,
+          "description": "文本/日志大文件保护阈值（字节），超过走分块流式读取。"
+        },
+        "uPrev.previewMode": {
+          "type": "string",
+          "default": "preview",
+          "enum": [
+            "code",
+            "split",
+            "preview"
+          ],
+          "description": "统一预览入口三态的默认值；运行时状态记忆到工作区。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true});require('fs').rmSync('media/js',{recursive:true,force:true});require('fs').mkdirSync('media/js',{recursive:true})\"",
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "package": "npm run clean && npm run build && npm run typecheck && npm run smoke && vsce package --no-dependencies --allow-missing-repository",
+    "vsix": "npm run package"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/katex": "^0.16.7",
+    "@types/node": "22.10.2",
+    "@types/vscode": "1.84.0",
+    "@vscode/vsce": "3.2.0",
+    "esbuild": "0.24.2",
+    "jsdom": "25.0.1",
+    "typescript": "5.6.3"
+  },
+  "dependencies": {
+    "docx-preview": "0.4.1",
+    "dompurify": "3.2.4",
+    "iconv-lite": "0.6.3",
+    "js-yaml": "4.1.0",
+    "katex": "0.16.11",
+    "marked": "12.0.2",
+    "mermaid": "10.9.3",
+    "pdfjs-dist": "3.11.174",
+    "pptx-preview": "1.0.7",
+    "xlsx": "0.18.5"
+  }
+}

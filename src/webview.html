@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="{{CSS_SHELL}}">
+{{STYLES}}
+<title>UniPreview</title>
+</head>
+<body class="uprev">
+<div id="uprev-toolbar" class="uprev-toolbar"></div>
+<div id="uprev-notice" class="uprev-notice" style="display:none"></div>
+<div id="uprev-error" class="uprev-error" style="display:none"></div>
+<main id="uprev-root" class="uprev-root"></main>
+<footer class="uprev-footer"><span id="uprev-status"></span><span id="uprev-mode"></span></footer>
+<script nonce="{{NONCE}}">window.__UPREV_BOOT__ = {{BOOT}};</script>
+<script nonce="{{NONCE}}" src="{{SHELL}}"></script>
+<script nonce="{{NONCE}}" src="{{RENDERER}}"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+/**
+ * 冒烟测试：在 jsdom 中加载 shell.js + 各 renderer chunk，验证注册与渲染。
+ * 运行：npm run smoke（需先 npm run build）
+ */
+import { JSDOM } from 'jsdom';
+import * as esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const jsDir = path.join(root, 'media/js');
+const shell = fs.readFileSync(path.join(jsDir, 'shell.js'), 'utf8');
+
+const boot = {
+  type: 'sheet', viewType: 'uPrev.sheet', nonce: 'abc', fileName: 'demo.csv',
+  resourceUri: 'vscode-webview://x/file:///c:/demo.csv',
+  resourceDirUri: 'vscode-webview://x/file:///c:/',
+  theme: 'vscode-dark', fontFamily: 'sans-serif', fontSize: 13,
+  config: { 'uPrev.sheet.maxRows': 5000, 'uPrev.md.remoteImages': false, 'uPrev.md.mermaid': true },
+  chunkRoot: 'vscode-webview://x/media/js', cssRoot: 'vscode-webview://x/media/css',
+  mediaRoot: 'vscode-webview://x/media', vscodeVersion: '1.146.0', previewMode: 'preview',
+};
+
+const samples = {
+  sheet: { kind: 'sheet', sheets: [{ name: 'Sheet1', rows: [['a', 'b'], ['1', '2']], colCount: 2, rowCount: 2, truncated: false }], source: 'workbook', totalRows: 2, maxRows: 5000, truncated: false },
+  drawio: { kind: 'drawio', pages: [{ name: 'P1', cells: [
+    { id: '1', value: 'Start', style: { rounded: '1', fillColor: '#dae8fc' }, vertex: true, edge: false, parent: '1', x: 10, y: 10, w: 100, h: 50, points: [] },
+    { id: '2', value: 'End', style: {}, vertex: true, edge: false, parent: '1', x: 200, y: 10, w: 100, h: 50, points: [] },
+    { id: '3', value: '', style: {}, vertex: false, edge: true, parent: '1', source: '1', target: '2', x: 0, y: 0, w: 0, h: 0, points: [] },
+  ] }], compressed: false },
+  json: { kind: 'text', renderer: 'json', text: '{"a":1,"b":[true,null,"x"]}', ext: '.json' },
+  svg: { kind: 'text', renderer: 'svg', text: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="red"/></svg>', ext: '.svg' },
+  md: { kind: 'text', renderer: 'md', text: '# Title\n\nHello $x^2$\n\n```mermaid\ngraph TD; A-->B\n```', ext: '.md' },
+  html: { kind: 'html', renderer: 'html', srcdoc: '<html><body>Hi</body></html>', raw: '<html><body>Hi</body></html>' },
+  image: { kind: 'image', format: 'PNG', width: 100, height: 50, bytes: 1024, exif: {}, uri: 'vscode-webview://x/file:///c:/a.png' },
+  textlog: { kind: 'textlog', ext: 'log', encoding: 'utf8', totalBytes: 100, totalLines: 3, isLog: true, sniff: 'text', truncated: false },
+  pdf: { kind: 'pdf-builtin', version: '1.146.0', message: 'builtin' },
+  eps: {
+    kind: 'eps', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -100 200 100" width="200" height="100"><g transform="scale(1,-1)"><path d="M 10 10 L 190 10" fill="none" stroke="#cc3333" stroke-width="2"/></g></svg>',
+    bbox: [0, 0, 200, 100], commands: 1, unsupported: [], warnings: [],
+  },
+  icon: {
+    kind: 'icon', format: 'svg',
+    entries: [{ name: '24×24', width: 24, height: 24, bits: 0, uri: '', kind: 'svg' }],
+    source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#4daafc"/></svg>',
+    bytes: 100, warnings: [],
+  },
+};
+
+function makeDom(type) {
+  const html = fs.readFileSync(path.join(root, 'src/webview.html'), 'utf8')
+    .replace('{{CSP}}', "default-src 'none'")
+    .replace('{{CSS_SHELL}}', '').replace('{{STYLES}}', '')
+    .replace('{{BOOT}}', JSON.stringify({ ...boot, type }))
+    .replace('{{SHELL}}', '').replace('{{RENDERER}}', '')
+    .replace(/{{NONCE}}/g, 'abc')
+    .replace(/<script[^>]*src=""><\/script>/g, '');
+  const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'vscode-webview://x/', pretendToBeVisual: true });
+  const w = dom.window;
+  const posted = [];
+  w.acquireVsCodeApi = () => ({ postMessage: (m) => posted.push(m) });
+  w.eval(shell);
+  return { dom, w, posted };
+}
+
+let pass = 0, fail = 0;
+for (const [type, payload] of Object.entries(samples)) {
+  try {
+    const { w, posted, dom } = makeDom(type);
+    const code = fs.readFileSync(path.join(jsDir, `${type}.js`), 'utf8');
+    w.eval(code);
+    // 模拟宿主下发 data
+    w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload, meta: {} } }));
+    await new Promise((r) => setTimeout(r, 60));
+    const rootEl = w.document.getElementById('uprev-root');
+    const status = w.document.getElementById('uprev-status');
+    const err = w.document.getElementById('uprev-error');
+    const hasContent = rootEl && rootEl.innerHTML.trim().length > 0;
+    const hasApi = !!w.UniPreview;
+    const errored = err && err.style.display === 'block';
+    if (hasApi && hasContent && !errored) {
+      console.log(`PASS ${type.padEnd(9)} root=${rootEl.innerHTML.length}B status="${(status?.textContent || '').slice(0, 60)}" readyMsg=${posted.some((m) => m.kind === 'ready')}`);
+      pass++;
+    } else {
+      console.log(`FAIL ${type.padEnd(9)} api=${hasApi} content=${hasContent} err=${errored ? err.textContent.slice(0, 200) : 'none'}`);
+      fail++;
+    }
+    dom.window.close();
+  } catch (e) {
+    console.log(`FAIL ${type.padEnd(9)} throw: ${e.message}`);
+    fail++;
+  }
+}
+// 额外路径 1：md 通过 loadChunk 复用 mmd chunk，不得覆盖 md 的 data handler
+try {
+  const { w, dom } = makeDom('md');
+  w.eval(fs.readFileSync(path.join(jsDir, 'md.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(jsDir, 'mmd.js'), 'utf8'));
+  const hasMmd = typeof w.UniPreviewMmd?.renderInto === 'function';
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: samples.md, meta: {} } }));
+  await new Promise((r) => setTimeout(r, 60));
+  const mdStillWorks = w.document.getElementById('uprev-md-content')?.innerHTML.includes('Title');
+  if (hasMmd && mdStillWorks) { console.log('PASS md+mmd   chunk 复用未覆盖 md handler'); pass++; }
+  else { console.log(`FAIL md+mmd   hasMmd=${hasMmd} mdStillWorks=${mdStillWorks}`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL md+mmd   throw: ${e.message}`); fail++; }
+
+// 额外路径 2：textlog 分片 append
+try {
+  const { w, dom } = makeDom('textlog');
+  w.eval(fs.readFileSync(path.join(jsDir, 'textlog.js'), 'utf8'));
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: samples.textlog, meta: {} } }));
+  for (let i = 0; i < 3; i++) {
+    w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'append', payload: { lines: [`INFO line ${i}`, 'ERROR \u001b[31mred\u001b[0m'], index: i, total: 3 }, meta: {} } }));
+  }
+  await new Promise((r) => setTimeout(r, 30));
+  const status = w.document.getElementById('uprev-status')?.textContent || '';
+  if (status.includes('6/3')) { console.log(`PASS textlog+ "${status.slice(0, 70)}"`); pass++; }
+  else { console.log(`FAIL textlog+ status="${status}"`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL textlog+ throw: ${e.message}`); fail++; }
+
+// 额外路径 3：重型 chunk（docx/pptx/mmd）加载不抛异常（真实渲染需 VS Code webview 环境）
+for (const type of ['docx', 'pptx', 'mmd']) {
+  try {
+    const { w, dom } = makeDom(type);
+    w.eval(fs.readFileSync(path.join(jsDir, `${type}.js`), 'utf8'));
+    const ok = !!w.UniPreview && (type !== 'mmd' || typeof w.UniPreviewMmd?.renderInto === 'function');
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${type}-load chunk 可加载`);
+    ok ? pass++ : fail++;
+    dom.window.close();
+  } catch (e) { console.log(`FAIL ${type}-load throw: ${e.message}`); fail++; }
+}
+
+// ===== 解析器级测试：esbuild 内存编译 TS -> data: ESM 导入，零落盘 =====
+async function loadTs(rel) {
+  const r = await esbuild.build({ entryPoints: [rel], bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'silent' });
+  return import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].text).toString('base64'));
+}
+function check(name, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
+  ok ? pass++ : fail++;
+}
+
+try {
+  const { parseEps } = await loadTs('src/parsers/epsParser.ts');
+  const eps1 = `%!PS-Adobe-3.0 EPSF-3.0
+%%BoundingBox: 0 0 200 100
+%%EndComments
+newpath
+10 10 moveto 190 10 lineto 190 90 lineto 10 90 lineto closepath
+0.8 0.2 0.2 setrgbcolor fill
+newpath 20 20 moveto 180 80 lineto 0 0 0 setrgbcolor 2 setlinewidth stroke
+/Helvetica findfont 12 scalefont setfont 30 50 moveto (Hello EPS) show
+showpage
+%%EOF`;
+  const r1 = parseEps(Buffer.from(eps1, 'latin1'));
+  check('eps-parser 基本绘图/文本', r1.commands >= 3 && r1.svg.includes('<path') && r1.svg.includes('Hello EPS') && r1.bbox[2] === 200, `commands=${r1.commands}`);
+
+  const eps2 = `%!PS-Adobe-3.0 EPSF-3.0
+%%BoundingBox: 0 0 100 100
+/m {moveto} bind def
+/l {lineto} bind def
+gsave 2 scale newpath 10 10 m 40 40 l stroke grestore
+%%EOF`;
+  const r2 = parseEps(Buffer.from(eps2, 'latin1'));
+  check('eps-parser 过程定义/CTM', r2.commands >= 1 && r2.svg.includes('stroke'), `commands=${r2.commands}`);
+
+  const eps3 = `%!PS-Adobe-3.0 EPSF-3.0
+%%BoundingBox: 0 0 4 4
+%%BeginPreview: 4 4 1 1
+F0
+%%EndPreview
+%%EOF`;
+  const r3 = parseEps(Buffer.from(eps3, 'latin1'));
+  check('eps-parser 位图预览降级', !!r3.preview && r3.preview.width === 4 && Buffer.from(r3.preview.data, 'base64').toString('ascii', 0, 2) === 'BM', `preview=${r3.preview?.data.length || 0}B`);
+} catch (e) { check('eps-parser', false, e.message); }
+
+try {
+  const { parseIcon } = await loadTs('src/parsers/iconParser.ts');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+  const rPng = parseIcon(png, 'a.icon');
+  check('icon-parser PNG 嗅探', rPng.format === 'png' && rPng.entries.length === 1 && rPng.entries[0].uri.startsWith('data:image/png'), `${rPng.entries[0]?.name}`);
+
+  // 手工构造 2 尺寸 ICO（内嵌 PNG）
+  const dir = Buffer.alloc(6 + 16 * 2);
+  dir.writeUInt16LE(0, 0); dir.writeUInt16LE(1, 2); dir.writeUInt16LE(2, 4);
+  for (let i = 0; i < 2; i++) {
+    const o = 6 + i * 16;
+    dir[o] = i === 0 ? 16 : 32; dir[o + 1] = i === 0 ? 16 : 32;
+    dir.writeUInt16LE(32, o + 6);
+    dir.writeUInt32LE(png.length, o + 8);
+    dir.writeUInt32LE(dir.length + i * png.length, o + 12);
+  }
+  const ico = Buffer.concat([dir, png, png]);
+  const rIco = parseIcon(ico, 'a.icon');
+  check('icon-parser ICO 多尺寸目录', rIco.format === 'ico' && rIco.entries.length === 2 && rIco.entries.every((e) => e.uri.startsWith('data:image/png')), rIco.entries.map((e) => e.name).join('/'));
+
+  const rSvg = parseIcon(Buffer.from('<svg viewBox="0 0 24 24"><script>alert(1)</script><circle r="10"/></svg>'), 'a.icon');
+  check('icon-parser SVG 清洗', rSvg.format === 'svg' && !rSvg.source.includes('<script'), `warnings=${rSvg.warnings.length}`);
+
+  const rJson = parseIcon(Buffer.from('{"icons":[{"name":"home"},{"name":"search"}]}'), 'a.icon');
+  check('icon-parser JSON 图标集', rJson.format === 'json' && rJson.entries.length === 2, rJson.entries.map((e) => e.name).join('/'));
+} catch (e) { check('icon-parser', false, e.message); }
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
