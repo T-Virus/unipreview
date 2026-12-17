@@ -78,7 +78,9 @@ export class VirtualList<T> {
     this.scroller.className = 'uprev-vlist';
     this.scroller.style.cssText = 'height:100%;overflow:auto;position:relative;';
     this.spacer = document.createElement('div');
-    this.spacer.style.cssText = 'position:relative;width:1px;';
+    // width 必须撑满容器：layer 用 left:0;right:0 相对 spacer 定位，
+    // 若 spacer 只有 1px，每行会被 overflow:hidden 裁到只剩第一个字符（行号/正文都看不见）
+    this.spacer.style.cssText = 'position:relative;width:100%;';
     this.layer = document.createElement('div');
     this.layer.style.cssText = 'position:absolute;top:0;left:0;right:0;';
     this.spacer.appendChild(this.layer);

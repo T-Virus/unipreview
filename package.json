@@ -2,7 +2,7 @@
   "name": "unipreview",
   "displayName": "UniPreview - 统一资源预览",
   "description": "一个插件统一承载 20+ 种项目资源预览：内置已有做增强不抢默认，内置没有从零补齐直接接管。纯前端离线渲染，零网络请求。",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publisher": "unipreview",
   "license": "MIT",
   "engines": {
@@ -270,8 +270,9 @@
     "build": "node esbuild.mjs",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
+    "layout-check": "node scripts/layout-check.mjs",
     "watch": "node esbuild.mjs --watch",
-    "package": "npm run clean && npm run build && npm run typecheck && npm run smoke && vsce package --no-dependencies --allow-missing-repository",
+    "package": "npm run clean && npm run build && npm run typecheck && npm run smoke && npm run layout-check && vsce package --no-dependencies --allow-missing-repository",
     "vsix": "npm run package"
   },
   "devDependencies": {

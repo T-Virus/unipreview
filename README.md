@@ -86,13 +86,18 @@ npm install
 npm run typecheck     # tsc --noEmit
 npm run build         # 双通道 esbuild
 npm run smoke         # 冒烟测试（24 项：11 渲染 + 4 关键路径 + 3 重型 chunk + 6 解析器级）
+npm run layout-check  # headless Chrome 真实布局回归（需本机 Chrome/Edge，测虚拟列表行宽）
 npm run watch         # 开发监听
-npm run vsix          # clean + build + typecheck + smoke + vsce package
+npm run vsix          # clean + build + typecheck + smoke + layout-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.1.vsix`），用 `code --install-extension unipreview-1.1.1.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.2.vsix`），用 `code --install-extension unipreview-1.1.2.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.2
+- 修复 `.log` 等文本预览「打开后行号在、正文空白」：`VirtualList` 的 spacer 被设为 `width:1px`，而每行容器 `left:0;right:0` 相对它定位，导致行宽被限制为 1px、内容被 `overflow:hidden` 裁到只剩首字符（行号 10/20/30 只显示首位即此因）。改为 `width:100%`。
+- 新增 headless Chrome 真实布局回归测试 `npm run layout-check`（jsdom 无布局引擎，测不出此类 CSS bug），并接入 `npm run vsix` 打包链。
 
 ### 1.1.1
 - 修复 `.log` 等小文件「Open Text/Log Preview」打开空白：webview 中 `shell.js` 发出 ready 后宿主立即下发 `data`/`append`，而 renderer chunk 尚未加载执行，导致日志行 `append` 消息被丢弃。现 shell 在 handler 就绪前缓冲消息、`define()` 后按序重放。
