@@ -6,6 +6,8 @@ import { JSDOM } from 'jsdom';
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const nodeRequire = createRequire(import.meta.url);
 
 const root = process.cwd();
 const jsDir = path.join(root, 'media/js');
@@ -105,6 +107,60 @@ try {
   dom.window.close();
 } catch (e) { console.log(`FAIL md+mmd   throw: ${e.message}`); fail++; }
 
+// 额外路径 1b：md 导出 HTML 必须反映当前文档，不能是上一份的缓存
+try {
+  const { w, posted, dom } = makeDom('md');
+  w.eval(fs.readFileSync(path.join(jsDir, 'md.js'), 'utf8'));
+  const fire = (t) => w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: { kind: 'text', renderer: 'md', text: t, ext: '.md' }, meta: {} } }));
+  fire('# Doc1\n\nAAA');
+  await new Promise((r) => setTimeout(r, 50));
+  fire('# Doc2\n\nBBB');
+  await new Promise((r) => setTimeout(r, 50));
+  const btn = [...w.document.querySelectorAll('#uprev-toolbar button')].find((b) => b.textContent.includes('导出 HTML'));
+  btn?.click();
+  await new Promise((r) => setTimeout(r, 20));
+  const exp = (posted.find((m) => m.kind === 'export')?.data) || '';
+  const ok = exp.includes('BBB') && !exp.includes('AAA');
+  if (ok) { console.log('PASS md-export    导出反映最新文档 (BBB 非 AAA)'); pass++; }
+  else { console.log(`FAIL md-export    导出含BBB=${exp.includes('BBB')} 含AAA=${exp.includes('AAA')}`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL md-export    throw: ${e.message}`); fail++; }
+
+// 额外路径 1c：截断表格导出必须是全量，不能只导出渲染的子集
+try {
+  // sheet：扩展侧附带 allRows，导出应输出全量
+  const { w, posted, dom } = makeDom('sheet');
+  w.eval(fs.readFileSync(path.join(jsDir, 'sheet.js'), 'utf8'));
+  const rows = Array.from({ length: 5000 }, (_, i) => ['id' + i, 'v' + i]);
+  const allRows = Array.from({ length: 8000 }, (_, i) => ['id' + i, 'v' + i]);
+  const payload = { kind: 'sheet', sheets: [{ name: 'big.csv', rows, allRows, colCount: 2, rowCount: 8000, truncated: true }], source: 'delimited', delimiter: ',', totalRows: 8000, maxRows: 5000, truncated: true };
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload, meta: {} } }));
+  await new Promise((r) => setTimeout(r, 40));
+  const btn = [...w.document.querySelectorAll('#uprev-toolbar button')].find((b) => b.textContent.includes('导出 CSV'));
+  btn?.click();
+  await new Promise((r) => setTimeout(r, 20));
+  const csv = (posted.find((m) => m.kind === 'export')?.data || '').split('\n').length;
+  if (csv === 8000) { console.log(`PASS sheet-export   截断表格导出全量 ${csv} 行`); pass++; }
+  else { console.log(`FAIL sheet-export   导出 ${csv} 行，期望 8000`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL sheet-export   throw: ${e.message}`); fail++; }
+
+try {
+  // json：value 在 webview 是全量，导出用 Infinity 不受渲染 5000 上限影响
+  const { w, posted, dom } = makeDom('json');
+  w.eval(fs.readFileSync(path.join(jsDir, 'json.js'), 'utf8'));
+  const arr = Array.from({ length: 8000 }, (_, i) => ({ id: i, name: 'row' + i }));
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: { kind: 'text', renderer: 'json', text: JSON.stringify(arr), ext: '.json' }, meta: {} } }));
+  await new Promise((r) => setTimeout(r, 40));
+  const btn = [...w.document.querySelectorAll('#uprev-toolbar button')].find((b) => b.textContent.includes('导出 CSV'));
+  btn?.click();
+  await new Promise((r) => setTimeout(r, 20));
+  const csv = (posted.find((m) => m.kind === 'export')?.data || '').split('\n').length;
+  if (csv === 8001) { console.log(`PASS json-export   全量导出 ${csv - 1} 行 + 表头`); pass++; }
+  else { console.log(`FAIL json-export   导出 ${csv} 行，期望 8001 (含表头)`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL json-export   throw: ${e.message}`); fail++; }
+
 // 额外路径 2：textlog 分片 append
 try {
   const { w, dom } = makeDom('textlog');
@@ -176,6 +232,13 @@ async function loadTs(rel) {
   const r = await esbuild.build({ entryPoints: [rel], bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'silent' });
   return import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].text).toString('base64'));
 }
+// 依赖 iconv-lite 的模块用 CJS 加载（ESM data: URI 下 dynamic require 不可用）
+async function loadTsCjs(rel) {
+  const r = await esbuild.build({ entryPoints: [rel], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent' });
+  const tmp = path.join(process.cwd(), '.smoke-tmp-' + rel.replace(/[\\/]/g, '_') + '.cjs');
+  fs.writeFileSync(tmp, r.outputFiles[0].text);
+  try { return nodeRequire(tmp); } finally { fs.unlinkSync(tmp); }
+}
 function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
   ok ? pass++ : fail++;
@@ -241,6 +304,20 @@ try {
   const rJson = parseIcon(Buffer.from('{"icons":[{"name":"home"},{"name":"search"}]}'), 'a.icon');
   check('icon-parser JSON 图标集', rJson.format === 'json' && rJson.entries.length === 2, rJson.entries.map((e) => e.name).join('/'));
 } catch (e) { check('icon-parser', false, e.message); }
+
+try {
+  const enc = await loadTsCjs('src/parsers/encoding.ts');
+  const text = '中文ABC';
+  const beBom = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text, 'utf16le').swap16()]);
+  const rBe = enc.decodeBytes(beBom, 'auto');
+  check('encoding UTF-16BE BOM', rBe.encoding === 'utf16be' && rBe.text === text, `${rBe.encoding} "${rBe.text}"`);
+  const beNoBom = Buffer.from(text, 'utf16le').swap16();
+  const rBe2 = enc.decodeBytes(beNoBom, 'auto');
+  check('encoding UTF-16BE 无BOM', rBe2.encoding === 'utf16be' && rBe2.text === text, `${rBe2.encoding}`);
+  const leNoBom = Buffer.from(text, 'utf16le');
+  const rLe = enc.decodeBytes(leNoBom, 'auto');
+  check('encoding UTF-16LE 无BOM', rLe.encoding === 'utf16le' && rLe.text === text, `${rLe.encoding}`);
+} catch (e) { check('encoding', false, e.message); }
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

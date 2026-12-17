@@ -12,6 +12,8 @@ export interface SheetData {
   colCount: number;
   rowCount: number;
   truncated: boolean;
+  /** 全量规范化行：仅用于导出，渲染仍用截断的 rows，避免 webview 渲染爆炸 */
+  allRows?: string[][];
   /** 公式栏用的首行公式（仅 xlsx） */
   formulas?: Record<string, string>;
 }
@@ -80,18 +82,23 @@ function detectDelimiter(text: string): string {
 
 function normalize(rows: string[][], limit: number): SheetData {
   const colCount = rows.reduce((m, r) => Math.max(m, r.length), 0);
-  const sliced = rows.slice(0, limit);
-  const norm = sliced.map((r) => {
+  const normalizeRow = (r: string[]) => {
     const out = r.slice(0, colCount).map((c) => String(c ?? ''));
     while (out.length < colCount) out.push('');
     return out;
-  });
+  };
+  const sliced = rows.slice(0, limit);
+  const norm = sliced.map(normalizeRow);
+  const truncated = rows.length > limit;
+  // 仅在被截断时附带全量行供导出；未截断时 allRows 省略以省传输
+  const allRows = truncated ? rows.map(normalizeRow) : undefined;
   return {
     name: '',
     rows: norm,
     colCount,
-    rowCount: norm.length,
-    truncated: rows.length > limit,
+    rowCount: rows.length,
+    truncated,
+    allRows,
   };
 }
 

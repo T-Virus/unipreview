@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import type { WebviewHost } from '../shared/webview';
 import { FORMAT_ENTRIES } from '../registry';
 import { prepareTextLog } from '../parsers/textlog';
+import { decodeBytes } from '../parsers/encoding';
 import { parseImageMeta } from '../parsers/imageMeta';
 import { attachDispose, createSession } from './session';
 import type { ExtContext } from './binaryPreview';
@@ -44,12 +45,15 @@ export function openTextPreview(uri: vscode.Uri, ext: ExtContext): void {
 
   let followTimer: NodeJS.Timeout | undefined;
   let lastBytes = 0;
+  let followEncoding = 'auto';
   const stopFollow = () => { if (followTimer) clearInterval(followTimer); followTimer = undefined; };
 
   const session = createSession(host, async (s) => {
     const buf = await vscode.workspace.fs.readFile(uri);
     lastBytes = buf.length;
     const { meta, chunks } = prepareTextLog(Buffer.from(buf), uri.fsPath);
+    // follow 追加必须用与初始加载一致的编码，否则 GBK/ShiftJIS 日志新增行会乱码
+    followEncoding = meta.encoding;
     s.send({ kind: 'data', payload: meta });
     for (let i = 0; i < chunks.length; i++) {
       s.send({ kind: 'append', payload: { lines: chunks[i], index: i, total: chunks.length } });
@@ -66,7 +70,7 @@ export function openTextPreview(uri: vscode.Uri, ext: ExtContext): void {
           const stat = await vscode.workspace.fs.stat(uri);
           if (stat.size <= lastBytes) return;
           const buf = await vscode.workspace.fs.readFile(uri);
-          const added = Buffer.from(buf).subarray(lastBytes).toString('utf8');
+          const added = decodeBytes(Buffer.from(buf).subarray(lastBytes), followEncoding).text;
           lastBytes = buf.length;
           const lines = added.split(/\r?\n/).filter((l) => l.length > 0);
           if (lines.length) s.send({ kind: 'append', payload: { lines, index: -1, total: -1 } });

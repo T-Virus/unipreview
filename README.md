@@ -85,15 +85,24 @@ esbuild.mjs               # 双通道构建
 npm install
 npm run typecheck     # tsc --noEmit
 npm run build         # 双通道 esbuild
-npm run smoke         # 冒烟测试（25 项：11 渲染 + 5 关键路径 + 3 重型 chunk + 6 解析器级）
+npm run smoke         # 冒烟测试（31 项：11 渲染 + 8 关键路径 + 3 重型 chunk + 9 解析器级）
 npm run layout-check  # headless Chrome 真实布局回归（需本机 Chrome/Edge，测文本行宽 + 表格全量行数）
 npm run watch         # 开发监听
 npm run vsix          # clean + build + typecheck + smoke + layout-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.3.vsix`），用 `code --install-extension unipreview-1.1.3.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.4.vsix`），用 `code --install-extension unipreview-1.1.4.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.4
+- 系统性排查「转换结果不正确」类问题并修复 5 处：
+  - **编码**：UTF-16BE 的 BOM（`FE FF`）此前被误判为 UTF-16LE 导致中文乱码；新增 `utf16be` 类型，BOM 与无 BOM（按 NUL 奇偶位）均可正确识别解码。
+  - **Markdown 导出**：`exportStandalone()` 用 `lastHtml` 做缓存并在函数内短路，导致切换到第二份文档后「导出 HTML」仍导出第一份旧内容。改为每次基于当前 `renderedHtml` 现算。
+  - **日志 follow**：追加字节硬编码 `utf8` 解码，GBK/ShiftJIS 日志 follow 时新增行乱码；改用初始嗅探到的编码解码增量。
+  - **表格导出**：sheet / json 的「导出 CSV」此前只导出渲染截断后的 5000 行，静默丢失其余数据；现 sheet 扩展侧附带全量行（`allRows`）、json 导出用全量 `value`，导出不再受渲染上限影响。
+  - **表格行数显示**：sheet 状态栏此前显示截断后的 5000 而非真实总行数，改为显示全量行数。
+- 新增 6 项回归：md 导出、`sheet/json` 全量导出、UTF-16BE BOM/无 BOM/UTF-16LE 无 BOM。冒烟测试 25→31 项。
 
 ### 1.1.3
 - 修复 `.log` 「按表格查看」只显示前 5000 行的问题：`renderTable()` 中 `allLines.slice(0, 5000)` 硬截断导致 21054 行日志仅渲染 5000 行，与状态栏总数矛盾。改为对全量行做虚拟表格渲染（`VirtualGrid` 只渲染可见行，全量数据不会造成 DOM 爆炸）。

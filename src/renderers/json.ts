@@ -89,11 +89,12 @@ function renderTree(r: HTMLElement): void {
   r.appendChild(node('', value, 0));
 }
 
-function toTable(v: Json): { head: string[]; rows: string[][] } | undefined {
+function toTable(v: Json, rowLimit = 5000): { head: string[]; rows: string[][] } | undefined {
   const arr = Array.isArray(v) ? v : isObject(v) ? Object.entries(v).map(([k, x]) => ({ key: k, value: x })) : undefined;
   if (!arr || !arr.length) return undefined;
   const head = [...new Set(arr.flatMap((x) => isObject(x) ? Object.keys(x as object) : ['value']))].slice(0, 100);
-  const rows = arr.slice(0, 5000).map((x) => head.map((h) => {
+  // 渲染时限 5000 行；导出时传 Infinity 用全量，避免导出悄悄丢数据
+  const rows = arr.slice(0, rowLimit).map((x) => head.map((h) => {
     const cell = isObject(x) ? (x as Record<string, unknown>)[h] : x;
     return cell === undefined || cell === null ? '' : typeof cell === 'object' ? JSON.stringify(cell) : String(cell);
   }));
@@ -127,7 +128,7 @@ function tools(): void {
     { id: 'collapse', label: '全部折叠', onAction: () => { document.querySelectorAll<HTMLElement>('.uprev-tnode > div:nth-child(2)').forEach((d) => d.style.display = 'none'); } },
     { id: 'json', label: '导出 JSON', onAction: () => U.exportFile('json', JSON.stringify(value, null, 2), `${baseName()}.json`) },
     { id: 'csv', label: '导出 CSV', onAction: () => {
-      const t = toTable(value);
+      const t = toTable(value, Infinity); // 导出必须全量，不受渲染上限影响
       if (!t) { U.notice('当前数据不能导出为 CSV', 'warn'); return; }
       const q = (s: string) => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       U.exportFile('csv', [t.head.map(q).join(','), ...t.rows.map((r) => r.map(q).join(','))].join('\n'), `${baseName()}.csv`);

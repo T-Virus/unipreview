@@ -80,8 +80,10 @@ function tools(): void {
 }
 
 function exportStandalone(): string {
-  if (lastHtml) return lastHtml;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${U.css('katex.css')}"><style>body{font-family:sans-serif;max-width:900px;margin:24px auto;padding:0 16px}img{max-width:100%}pre{background:#f5f5f5;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>${renderedHtml}</body></html>`;
+  // 必须基于当前 renderedHtml 现算现用：若用 lastHtml 做缓存并在函数内短路，
+  // 切换到第二份文档时导出仍是第一份的旧内容。render() 里统一刷新 lastHtml。
+  lastHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${U.css('katex.css')}"><style>body{font-family:sans-serif;max-width:900px;margin:24px auto;padding:0 16px}img{max-width:100%}pre{background:#f5f5f5;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>${renderedHtml}</body></html>`;
+  return lastHtml;
 }
 
 function buildToc(r: HTMLElement): void {
