@@ -92,9 +92,12 @@ npm run watch           # 开发监听
 npm run vsix            # clean + build + typecheck + smoke + layout-check + highlight-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.5.vsix`），用 `code --install-extension unipreview-1.1.5.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.6.vsix`），用 `code --install-extension unipreview-1.1.6.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.6
+- 新增插件图标 `images/icon.png`（128×128 PNG），package.json 补 `icon` 字段。
 
 ### 1.1.5
 - **语法高亮补齐**（用户反馈「高亮不如 VS Code 原生」）：此前 Markdown 代码块仅输出 `language-xxx` class 却无高亮库，SVG/HTML 源码视图是纯文本，JSON 只有 4 种硬编码颜色。
