@@ -60,7 +60,14 @@ export interface UniPreviewApi {
 const boot = window.__UPREV_BOOT__;
 const handlers: HandlerSet = {};
 let lastData: { payload: unknown; meta: Record<string, unknown> } | undefined;
-let lastAppend: { payload: unknown; meta: Record<string, unknown> } | undefined;
+/**
+ * renderer 通过 define() 注册 handler 之前，扩展宿主可能已经下发 data/append。
+ * 真实 webview 中 shell.js 先执行并发出 ready，宿主随即推送数据，而 renderer.js
+ * 作为下一个 <script src> 可能尚未执行——尤其小文件（.log）读取极快时必现竞态。
+ * 这里把所有依赖 handler 的消息按序缓存，define() 后统一重放，避免 append 丢失导致空白。
+ */
+let handlersReady = false;
+const pendingMsgs: ExtToWebMsg[] = [];
 const chunkPromises = new Map<string, Promise<void>>();
 let configValue: Record<string, unknown> = { ...boot.config };
 let themeValue: BootInfo['theme'] = boot.theme;
@@ -195,7 +202,17 @@ function debounce<T extends (...args: never[]) => void>(fn: T, ms: number): T {
   }) as T;
 }
 
+/** 依赖 renderer handler 的消息类型；未就绪时先缓存，就绪后按序重放 */
+function needsHandler(msg: ExtToWebMsg): boolean {
+  return msg.kind === 'data' || msg.kind === 'append' || msg.kind === 'theme'
+    || msg.kind === 'config' || msg.kind === 'command' || msg.kind === 'refresh';
+}
+
 function dispatch(msg: ExtToWebMsg) {
+  if (!handlersReady && needsHandler(msg)) {
+    pendingMsgs.push(msg);
+    return;
+  }
   switch (msg.kind) {
     case 'init': {
       Object.assign(configValue, msg.boot.config);
@@ -204,14 +221,12 @@ function dispatch(msg: ExtToWebMsg) {
     }
     case 'data': {
       lastData = { payload: msg.payload, meta: msg.meta || {} };
-      lastAppend = undefined;
       clearError();
       void handlers.data?.(lastData.payload, lastData.meta);
       break;
     }
     case 'append': {
-      lastAppend = { payload: msg.payload, meta: msg.meta || {} };
-      handlers.append?.(lastAppend.payload, lastAppend.meta);
+      handlers.append?.(msg.payload, msg.meta || {});
       break;
     }
     case 'theme':
@@ -247,7 +262,10 @@ const api: UniPreviewApi = {
   get theme() { return themeValue; },
   define(h: HandlerSet) {
     Object.assign(handlers, h);
-    if (handlers.data && lastData) void handlers.data(lastData.payload, lastData.meta);
+    handlersReady = true;
+    // 按到达顺序重放 define 之前缓存的消息：data 先建表，append 再追加，顺序不可乱
+    const queued = pendingMsgs.splice(0);
+    for (const m of queued) dispatch(m);
   },
   onData(fn) { handlers.data = fn; },
   post,

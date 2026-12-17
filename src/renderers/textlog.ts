@@ -113,7 +113,9 @@ function render(): void {
 }
 
 function updateStatus(n: number): void {
-  U.setStatus(`${meta?.ext.toUpperCase()} · ${meta?.encoding.toUpperCase()} · ${n}/${meta?.totalLines} 行 · ${((meta?.totalBytes || 0) / 1048576).toFixed(2)} MB · 虚拟滚动${meta?.isLog ? ' · 日志级别/ANSI 高亮' : ''}`);
+  // follow 追加后实际行数可能超过初始 totalLines，用 max 避免显示成 "6/3 行"
+  const total = Math.max(n, meta?.totalLines || 0);
+  U.setStatus(`${meta?.ext.toUpperCase()} · ${meta?.encoding.toUpperCase()} · ${n}/${total} 行 · ${((meta?.totalBytes || 0) / 1048576).toFixed(2)} MB · 虚拟滚动${meta?.isLog ? ' · 日志级别/ANSI 高亮' : ''}`);
 }
 
 U.define({

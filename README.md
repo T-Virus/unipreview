@@ -85,14 +85,19 @@ esbuild.mjs               # 双通道构建
 npm install
 npm run typecheck     # tsc --noEmit
 npm run build         # 双通道 esbuild
-npm run smoke         # 冒烟测试（23 项：11 渲染 + 3 关键路径 + 3 重型 chunk + 6 解析器级）
+npm run smoke         # 冒烟测试（24 项：11 渲染 + 4 关键路径 + 3 重型 chunk + 6 解析器级）
 npm run watch         # 开发监听
 npm run vsix          # clean + build + typecheck + smoke + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.0.vsix`），用 `code --install-extension unipreview-1.1.0.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.1.vsix`），用 `code --install-extension unipreview-1.1.1.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.1
+- 修复 `.log` 等小文件「Open Text/Log Preview」打开空白：webview 中 `shell.js` 发出 ready 后宿主立即下发 `data`/`append`，而 renderer chunk 尚未加载执行，导致日志行 `append` 消息被丢弃。现 shell 在 handler 就绪前缓冲消息、`define()` 后按序重放。
+- 修复 follow 追加时状态栏显示 `6/3 行` 的问题（按实际行数取 max）。
+- 新增竞态回归冒烟用例（`textlog-race`：先发 data/append 再加载 renderer）。
 
 ### 1.1.0
 - 新增 `.eps/.epsf/.epsi` 补齐预览（`uPrev.eps`，default）：自研离线 PostScript 子集解释器 → SVG，支持 DSC BoundingBox、`def` 过程定义、路径/CTM/颜色/文本，`%%BeginPreview` 位图降级；不引入 GhostScript wasm。

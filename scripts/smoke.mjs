@@ -115,10 +115,29 @@ try {
   }
   await new Promise((r) => setTimeout(r, 30));
   const status = w.document.getElementById('uprev-status')?.textContent || '';
-  if (status.includes('6/3')) { console.log(`PASS textlog+ "${status.slice(0, 70)}"`); pass++; }
+  if (status.includes('6/6')) { console.log(`PASS textlog+ "${status.slice(0, 70)}"`); pass++; }
   else { console.log(`FAIL textlog+ status="${status}"`); fail++; }
   dom.window.close();
 } catch (e) { console.log(`FAIL textlog+ throw: ${e.message}`); fail++; }
+
+// 额外路径 2b：竞态回归——宿主在 renderer 加载前就下发 data/append（真实 webview 小文件必现），
+// shell 必须缓冲并在 define() 后按序重放，否则 .log 面板空白。
+try {
+  const { w, dom } = makeDom('textlog');
+  // 注意：此时尚未 eval textlog.js（renderer 未 define）
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: samples.textlog, meta: {} } }));
+  for (let i = 0; i < 3; i++) {
+    w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'append', payload: { lines: [`INFO early ${i}`], index: i, total: 3 }, meta: {} } }));
+  }
+  // 模拟 renderer.js 延迟到达后才注册 handler
+  w.eval(fs.readFileSync(path.join(jsDir, 'textlog.js'), 'utf8'));
+  await new Promise((r) => setTimeout(r, 30));
+  const status = w.document.getElementById('uprev-status')?.textContent || '';
+  const body = w.document.getElementById('uprev-root')?.textContent || '';
+  if (status.includes('3/3') && body.includes('INFO early')) { console.log(`PASS textlog-race 缓冲重放 "${status.slice(0, 60)}"`); pass++; }
+  else { console.log(`FAIL textlog-race status="${status}" bodyHasEarly=${body.includes('INFO early')}`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL textlog-race throw: ${e.message}`); fail++; }
 
 // 额外路径 3：重型 chunk（docx/pptx/mmd）加载不抛异常（真实渲染需 VS Code webview 环境）
 for (const type of ['docx', 'pptx', 'mmd']) {
