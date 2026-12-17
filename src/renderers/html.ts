@@ -40,7 +40,8 @@ function render(): void {
     const pre = document.createElement('pre');
     pre.className = 'uprev-code uprev-pad';
     pre.style.cssText = 'height:100%;overflow:auto;';
-    pre.textContent = payload.raw;
+    const hl = window.UniPreviewHighlight;
+    pre.innerHTML = hl ? `<code class="hljs">${hl.highlight(payload.raw, 'html')}</code>` : U.escapeHtml(payload.raw);
     r.appendChild(pre);
   } else {
     const f = document.createElement('iframe');
@@ -55,6 +56,10 @@ function render(): void {
 }
 
 U.define({
-  data: (p) => { payload = p as HtmlPayload; render(); },
+  data: async (p) => {
+    payload = p as HtmlPayload;
+    if (!window.UniPreviewHighlight) { try { await U.loadChunk('highlight'); } catch { /* 降级 */ } }
+    render();
+  },
   command: (cmd) => { if (cmd === 'export') U.exportFile('html', payload?.raw || '', `${baseName()}.html`); },
 });

@@ -34,7 +34,8 @@ function render(): void {
   if (showSource) {
     const pre = document.createElement('pre');
     pre.className = 'uprev-code uprev-pad';
-    pre.textContent = text;
+    const hl = window.UniPreviewHighlight;
+    pre.innerHTML = hl ? `<code class="hljs">${hl.highlight(text, 'xml')}</code>` : U.escapeHtml(text);
     r.appendChild(pre);
   } else {
     const wrap = document.createElement('div');
@@ -56,6 +57,10 @@ function render(): void {
 }
 
 U.define({
-  data: (payload) => { text = (payload as TextPayload).text; render(); },
+  data: async (payload) => {
+    text = (payload as TextPayload).text;
+    if (!window.UniPreviewHighlight) { try { await U.loadChunk('highlight'); } catch { /* 降级 */ } }
+    render();
+  },
   command: (cmd) => { if (cmd === 'export') U.exportFile('svg', text, `${baseName()}.svg`); },
 });

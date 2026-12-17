@@ -52,6 +52,27 @@ function levelClass(line: string): string {
   return '';
 }
 
+/**
+ * 日志 token 级高亮（仅无 ANSI 的行）：时间戳 / IP / HTTP 方法 / 状态码 / 级别词 / 引号串。
+ * 单次扫描 tokenize，其余片段统一转义，杜绝注入。用 CSS 变量跟随主题。
+ */
+const TOKEN_RE = /(\[[^\]]*\b\d{2}\/[A-Za-z]{3}\/\d{4}[^\]]*\])|(\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b)|(\b(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\b)|(\b[1-5]\d{2}\b)|(\b(?:FATAL|ERROR|ERR|EXCEPTION|WARN|WARNING|INFO|NOTICE|DEBUG|TRACE|VERBOSE)\b)|("[^"]*")/g;
+
+function highlightTokens(line: string): string {
+  let out = '', last = 0, m: RegExpExecArray | null;
+  TOKEN_RE.lastIndex = 0;
+  while ((m = TOKEN_RE.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    const t = m[0];
+    const cls = m[1] ? 'uprev-tok-time' : m[2] ? 'uprev-tok-ip' : m[3] ? 'uprev-tok-method'
+      : m[4] ? 'uprev-tok-status' : m[5] ? 'uprev-tok-level' : 'uprev-tok-quote';
+    out += `<span class="${cls}">${esc(t)}</span>`;
+    last = TOKEN_RE.lastIndex;
+  }
+  out += esc(line.slice(last));
+  return out;
+}
+
 function tools(): void {
   U.toolbar([
     { id: 'follow', label: 'Follow', kind: 'toggle', value: follow ? 'on' : 'off', onAction: (v) => { follow = v === 'on'; U.post({ kind: 'follow', on: follow }); list?.scrollToEnd(); } },
@@ -79,7 +100,9 @@ function renderRow(line: string, i: number): HTMLElement {
   no.style.cssText = 'display:inline-block;width:64px;color:var(--uprev-muted);user-select:none;';
   no.textContent = String(i + 1);
   const body = document.createElement('span');
-  body.innerHTML = ansi(line);
+  // 有 ANSI 转义时走 ANSI 解析；无转义时做 token 级语法高亮
+  body.innerHTML = ANSI.test(line) ? ansi(line) : highlightTokens(line);
+  ANSI.lastIndex = 0;
   d.append(no, body);
   return d;
 }
@@ -104,7 +127,16 @@ function renderTable(): void {
 
 function render(): void {
   if (!meta) return;
-  injectStyle(`.uprev-lv-error{color:#f14c4c}.uprev-lv-warn{color:#f5c451}.uprev-lv-info{color:#4daafc}.uprev-lv-debug{color:var(--uprev-muted)}`);
+  injectStyle(`.uprev-lv-error .uprev-tok-level,.uprev-lv-error{color:var(--hl-deletion,#f14c4c)}
+  .uprev-lv-warn .uprev-tok-level,.uprev-lv-warn{color:#f5c451}
+  .uprev-lv-info .uprev-tok-level,.uprev-lv-info{color:var(--hl-keyword,#569cd6)}
+  .uprev-lv-debug{color:var(--uprev-muted)}
+  .uprev-tok-time{color:var(--hl-comment,#6a9955)}
+  .uprev-tok-ip{color:var(--hl-number,#b5cea8)}
+  .uprev-tok-method{color:var(--hl-type,#4ec9b0);font-weight:600}
+  .uprev-tok-status{color:var(--hl-string,#ce9178)}
+  .uprev-tok-level{font-weight:600}
+  .uprev-tok-quote{color:var(--hl-variable,#9cdcfe)}`);
   if (tableMode) { renderTable(); tools(); return; }
   const r = resetRoot('uprev-textlog');
   r.style.cssText = 'overflow:hidden;';

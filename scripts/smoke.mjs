@@ -62,6 +62,10 @@ function makeDom(type) {
   const posted = [];
   w.acquireVsCodeApi = () => ({ postMessage: (m) => posted.push(m) });
   w.eval(shell);
+  // 预置共享高亮 chunk：jsdom 不会自动加载 <script src>，避免 async data handler 卡在 loadChunk
+  if (fs.existsSync(path.join(jsDir, 'highlight.js'))) {
+    w.eval(fs.readFileSync(path.join(jsDir, 'highlight.js'), 'utf8'));
+  }
   return { dom, w, posted };
 }
 
@@ -160,6 +164,51 @@ try {
   else { console.log(`FAIL json-export   导出 ${csv} 行，期望 8001 (含表头)`); fail++; }
   dom.window.close();
 } catch (e) { console.log(`FAIL json-export   throw: ${e.message}`); fail++; }
+
+// 高亮路径 A：highlight chunk 本身能正确着色多种语言
+try {
+  const { w, dom } = makeDom('md');
+  const api = w.UniPreviewHighlight;
+  const js = api.highlight('const x = 42; // hi', 'js');
+  const py = api.highlight('def f():\n  return "ok"', 'python');
+  const yml = api.highlight('key: value', 'yml');
+  const ok = js.includes('hljs-keyword') && js.includes('hljs-number') && js.includes('hljs-comment')
+    && py.includes('hljs-string') && yml.includes('hljs-attr')
+    && api.supports('js') && !api.supports('not-a-lang');
+  if (ok) { console.log('PASS hljs-api       多语言着色 + 别名映射 + supports'); pass++; }
+  else { console.log(`FAIL hljs-api       js="${js.slice(0, 90)}" py="${py.slice(0, 90)}" yml="${yml.slice(0, 90)}"`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL hljs-api       throw: ${e.message}`); fail++; }
+
+// 高亮路径 B：md 代码块必须真的输出 hljs token（不再只有 language- class 无着色）
+try {
+  const { w, dom } = makeDom('md');
+  w.eval(fs.readFileSync(path.join(jsDir, 'md.js'), 'utf8'));
+  const md = '# T\n\n```js\nconst x = 1;\n```';
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: { kind: 'text', renderer: 'md', text: md, ext: '.md' }, meta: {} } }));
+  await new Promise((r) => setTimeout(r, 60));
+  const html = w.document.getElementById('uprev-md-content')?.innerHTML || '';
+  const ok = html.includes('class="hljs') && html.includes('hljs-keyword');
+  if (ok) { console.log('PASS md-highlight  代码块输出 hljs-keyword token'); pass++; }
+  else { console.log(`FAIL md-highlight  html="${html.slice(0, 200)}"`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL md-highlight  throw: ${e.message}`); fail++; }
+
+// 高亮路径 C：json 切「源码」视图必须带高亮 token
+try {
+  const { w, dom } = makeDom('json');
+  w.eval(fs.readFileSync(path.join(jsDir, 'json.js'), 'utf8'));
+  w.dispatchEvent(new w.MessageEvent('message', { data: { kind: 'data', payload: { kind: 'text', renderer: 'json', text: '{"a": 1, "ok": true}', ext: '.json' }, meta: {} } }));
+  await new Promise((r) => setTimeout(r, 50));
+  const sel = w.document.querySelector('#uprev-toolbar select');
+  if (sel) { sel.value = 'source'; sel.dispatchEvent(new w.Event('change')); }
+  await new Promise((r) => setTimeout(r, 30));
+  const html = w.document.getElementById('uprev-root')?.innerHTML || '';
+  const ok = html.includes('hljs-attr') && html.includes('hljs-number') && html.includes('hljs-literal');
+  if (ok) { console.log('PASS json-source   源码视图带 JSON 高亮 token'); pass++; }
+  else { console.log(`FAIL json-source   html="${html.slice(0, 200)}"`); fail++; }
+  dom.window.close();
+} catch (e) { console.log(`FAIL json-source   throw: ${e.message}`); fail++; }
 
 // 额外路径 2：textlog 分片 append
 try {

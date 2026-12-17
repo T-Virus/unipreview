@@ -12,6 +12,35 @@
   --uprev-btn-fg: var(--vscode-button-foreground, #fff);
   --uprev-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   --uprev-error: var(--vscode-inputValidation-errorBorder, #be1100);
+  /* 语法高亮 token 配色：对齐 VS Code Dark+ 默认色，明暗主题自动切换 */
+  --hl-fg: #d4d4d4;
+  --hl-comment: #6a9955;
+  --hl-keyword: #569cd6;
+  --hl-string: #ce9178;
+  --hl-number: #b5cea8;
+  --hl-title: #dcdcaa;
+  --hl-type: #4ec9b0;
+  --hl-variable: #9cdcfe;
+  --hl-tag: #569cd6;
+  --hl-attr: #9cdcfe;
+  --hl-meta: #c586c0;
+  --hl-addition: #b5cea8;
+  --hl-deletion: #f14c4c;
+}
+body.vscode-light, body.vscode-high-contrast-light {
+  --hl-fg: #24292e;
+  --hl-comment: #008000;
+  --hl-keyword: #0000ff;
+  --hl-string: #a31515;
+  --hl-number: #098658;
+  --hl-title: #795e26;
+  --hl-type: #267f99;
+  --hl-variable: #001080;
+  --hl-tag: #800000;
+  --hl-attr: #e50000;
+  --hl-meta: #af00db;
+  --hl-addition: #098658;
+  --hl-deletion: #a31515;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
@@ -90,6 +119,26 @@ body.uprev {
 .uprev-table th { background: var(--uprev-panel); position: sticky; top: 0; z-index: 2; font-weight: 600; }
 .uprev-table tr:hover td { background: var(--uprev-hover); }
 .uprev-code { font-family: var(--vscode-editor-font-family, monospace); white-space: pre; font-size: 0.94em; }
+/* highlight.js token 主题映射（覆盖所有 renderer 的源码/代码块） */
+.hljs { color: var(--hl-fg); background: transparent; }
+.hljs-subst { color: var(--hl-fg); }
+.hljs-comment, .hljs-quote { color: var(--hl-comment); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color: var(--hl-keyword); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute, .hljs-meta-string { color: var(--hl-string); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--hl-number); }
+.hljs-title, .hljs-title.class_, .hljs-title.function_, .hljs-section, .hljs-selector-id, .hljs-selector-class { color: var(--hl-title); }
+.hljs-type, .hljs-built_in, .hljs-class .hljs-title, .hljs-name { color: var(--hl-type); }
+.hljs-variable, .hljs-template-variable, .hljs-params, .hljs-attr, .hljs-property { color: var(--hl-variable); }
+.hljs-tag { color: var(--hl-tag); }
+.hljs-attr, .hljs-attribute { color: var(--hl-attr); }
+.hljs-meta, .hljs-meta-keyword, .hljs-selector-pseudo { color: var(--hl-meta); }
+.hljs-addition { color: var(--hl-addition); }
+.hljs-deletion { color: var(--hl-deletion); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+/* Markdown 代码块高亮底色与内边距，贴近 VS Code 编辑器观感 */
+.uprev-md-content pre { background: var(--uprev-panel); }
+.uprev-md-content pre code.hljs { display: block; padding: 0; background: transparent; }
 .uprev-scroll { overflow: auto; height: 100%; }
 .uprev-kbd { border: 1px solid var(--uprev-border); border-radius: 3px; padding: 0 4px; color: var(--uprev-muted); }
 a { color: var(--uprev-accent); }

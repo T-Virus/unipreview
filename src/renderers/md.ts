@@ -35,7 +35,9 @@ marked.use({
       if (lang === 'mermaid' && U.config['uPrev.md.mermaid'] !== false) {
         return `<div class="uprev-mermaid" data-code="${U.escapeHtml(code)}">Mermaid 加载中…</div>`;
       }
-      return `<pre><code class="language-${U.escapeHtml(lang)}">${U.escapeHtml(code)}</code></pre>`;
+      const hl = window.UniPreviewHighlight;
+      const body = hl && lang ? hl.highlight(code, lang) : U.escapeHtml(code);
+      return `<pre><code class="hljs language-${U.escapeHtml(lang)}">${body}</code></pre>`;
     },
   },
 } as never);
@@ -82,7 +84,8 @@ function tools(): void {
 function exportStandalone(): string {
   // 必须基于当前 renderedHtml 现算现用：若用 lastHtml 做缓存并在函数内短路，
   // 切换到第二份文档时导出仍是第一份的旧内容。render() 里统一刷新 lastHtml。
-  lastHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${U.css('katex.css')}"><style>body{font-family:sans-serif;max-width:900px;margin:24px auto;padding:0 16px}img{max-width:100%}pre{background:#f5f5f5;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>${renderedHtml}</body></html>`;
+  const hlCss = window.UniPreviewHighlight?.themeCss() || '';
+  lastHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${U.css('katex.css')}"><style>body{font-family:sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#24292e}img{max-width:100%}pre{background:#f6f8fa;padding:10px;overflow:auto;border-radius:4px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}${hlCss}</style></head><body>${renderedHtml}</body></html>`;
   return lastHtml;
 }
 
@@ -126,6 +129,10 @@ async function renderMermaidBlocks(): Promise<void> {
 }
 
 async function render(): Promise<void> {
+  // 代码块高亮依赖共享 chunk；失败时降级为纯转义文本，不影响正文渲染
+  if (!window.UniPreviewHighlight) {
+    try { await U.loadChunk('highlight'); } catch { /* 降级：无高亮 */ }
+  }
   const r = resetRoot('uprev-md');
   r.style.cssText = 'display:flex;overflow:hidden;';
   injectStyle(`.uprev-md #uprev-toc{flex:0 0 210px;overflow:auto;border-right:1px solid var(--uprev-border);background:var(--uprev-panel);padding:6px}

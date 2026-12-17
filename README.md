@@ -56,7 +56,7 @@ src/
     htmlPreview.ts        # HTML 沙箱 / 相对资源重写
     textCmdPreview.ts     # txt/log/image 命令式 WebViewPanel
     session.ts            # 通用能力：主题、300ms 防抖、文件监听、导出
-  renderers/              # 14 个独立 chunk，按 type 懒加载
+  renderers/              # 16 个独立 chunk，按 type 懒加载（含共享 highlight chunk）
   webview.html            # 统一 shell 模板（构建时复制到 media/shell.html）
 media/                    # 打包 js/css/字体/worker
 esbuild.mjs               # 双通道构建
@@ -85,15 +85,27 @@ esbuild.mjs               # 双通道构建
 npm install
 npm run typecheck     # tsc --noEmit
 npm run build         # 双通道 esbuild
-npm run smoke         # 冒烟测试（31 项：11 渲染 + 8 关键路径 + 3 重型 chunk + 9 解析器级）
-npm run layout-check  # headless Chrome 真实布局回归（需本机 Chrome/Edge，测文本行宽 + 表格全量行数）
-npm run watch         # 开发监听
-npm run vsix          # clean + build + typecheck + smoke + layout-check + vsce package
+npm run smoke           # 冒烟测试（34 项：11 渲染 + 11 关键路径 + 3 重型 chunk + 9 解析器级）
+npm run layout-check    # headless Chrome 真实布局回归（需本机 Chrome/Edge，测文本行宽 + 表格全量行数）
+npm run highlight-check # headless Chrome 真实高亮回归（测 token 着色 + 明暗主题切换，需本机 Chrome/Edge）
+npm run watch           # 开发监听
+npm run vsix            # clean + build + typecheck + smoke + layout-check + highlight-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.4.vsix`），用 `code --install-extension unipreview-1.1.4.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.5.vsix`），用 `code --install-extension unipreview-1.1.5.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.5
+- **语法高亮补齐**（用户反馈「高亮不如 VS Code 原生」）：此前 Markdown 代码块仅输出 `language-xxx` class 却无高亮库，SVG/HTML 源码视图是纯文本，JSON 只有 4 种硬编码颜色。
+  - 新增共享懒加载 chunk `highlight.js`（highlight.js core + 24 种常用语言，109KB），md / svg / html / json 按需 `U.loadChunk('highlight')`，开二进制文件不会加载。
+  - Markdown 代码块真实语法高亮（含 mermaid 块排除、导出 HTML 内联亮色配色）。
+  - JSON/YAML 新增「源码」视图，带语法高亮；树视图颜色改主题变量。
+  - SVG / HTML 源码视图带 XML/HTML 高亮。
+  - 日志新增 token 级高亮（时间戳 / IP / HTTP 方法 / 状态码 / 级别词 / 引号串），级别色与 token 色全部改主题变量。
+  - token 配色对齐 VS Code Dark+/Light+ 标准色，随编辑器主题明暗自动切换（真实 Chrome 验证 `keyword` 暗色 `#569cd6` / 亮色 `#0000ff`）。
+- 新增高亮专项回归：`highlight-check`（真实 Chrome 测 token 着色 + 主题切换 3 项）、冒烟新增 3 项（hljs-api / md-highlight / json-source），冒烟 31→34 项。
+- 延续上一轮「其他转换问题」排查：确认 sheet 全量行/截断行/行数三者一致（`rowCount`=全量、`rows`=截断、`allRows`=导出全量），转换链路无新增数据正确性问题。
 
 ### 1.1.4
 - 系统性排查「转换结果不正确」类问题并修复 5 处：
