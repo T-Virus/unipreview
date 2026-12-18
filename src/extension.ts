@@ -12,6 +12,7 @@ import { createTextProvider } from './providers/textPreview';
 import { createHtmlProvider } from './providers/htmlPreview';
 import { inspectImage, openTextPreview } from './providers/textCmdPreview';
 import { broadcastCommand } from './providers/session';
+import type { FormatEntry } from './shared/protocol';
 import { previewMode } from './shared/webview';
 import { versionGte } from './shared/util';
 
@@ -37,6 +38,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // ---- 命令 ----
   context.subscriptions.push(
     vscode.commands.registerCommand('uPrev.toggle', (uri?: vscode.Uri) => togglePreview(context, uri)),
+    vscode.commands.registerCommand('uPrev.openPreview', (uri?: vscode.Uri) => openPreview(context, uri)),
     vscode.commands.registerCommand('uPrev.openTextPreview', (uri?: vscode.Uri) => {
       const target = uri || currentUri();
       if (target) openTextPreview(target, ext);
@@ -111,22 +113,43 @@ async function togglePreview(context: vscode.ExtensionContext, uri?: vscode.Uri)
   const format = getFormat(target);
   if (!format) return;
 
-  if (format.strategy === 'command') {
-    const ext = { extensionUri: context.extensionUri, context };
-    if (format.renderer === 'image') inspectImage(target, ext);
-    else openTextPreview(target, ext);
-    return;
-  }
-
   const order: Array<'code' | 'split' | 'preview'> = ['code', 'split', 'preview'];
   const current = previewMode(context);
   const next = order[(order.indexOf(current) + 1) % order.length];
-  await context.workspaceState.update('uPrev.previewMode', next);
+  await applyMode(context, target, format, next);
+}
 
+/**
+ * 右键快捷入口：直接进入 UniPreview 预览，不再循环三态。
+ * 无论当前处于 Code / Split / Preview 哪种模式，一次点击即回到预览。
+ */
+async function openPreview(context: vscode.ExtensionContext, uri?: vscode.Uri): Promise<void> {
+  const target = uri || currentUri();
+  if (!target) {
+    void vscode.window.showInformationMessage('UniPreview: 请先打开或选中受支持的文件');
+    return;
+  }
+  const format = getFormat(target);
+  if (!format) return;
+  await applyMode(context, target, format, 'preview');
+}
+
+/** 统一落地三态：命令式格式开面板，其余用 vscode.openWith 切换编辑器 */
+async function applyMode(
+  context: vscode.ExtensionContext,
+  target: vscode.Uri,
+  format: FormatEntry,
+  mode: 'code' | 'split' | 'preview',
+): Promise<void> {
+  if (format.strategy === 'command') {
+    openCommandPreview(context, target, format);
+    return;
+  }
   const candidate = reopenCandidates(target);
   if (!candidate) return;
 
-  switch (next) {
+  await context.workspaceState.update('uPrev.previewMode', mode);
+  switch (mode) {
     case 'code':
       await vscode.commands.executeCommand('vscode.openWith', target, 'default');
       break;
@@ -140,8 +163,19 @@ async function togglePreview(context: vscode.ExtensionContext, uri?: vscode.Uri)
       await vscode.commands.executeCommand('vscode.openWith', target, candidate.viewType, { preview: false });
       break;
   }
-  statusBar.text = `$(eye) UniPreview: ${modeLabel(next)}`;
-  void vscode.commands.executeCommand('setContext', 'uPrev.previewMode', next);
+  reflectMode(mode);
+}
+
+/** txt/log 与图片等命令式格式：不注册 customEditor，直接开 WebViewPanel */
+function openCommandPreview(context: vscode.ExtensionContext, target: vscode.Uri, format: FormatEntry): void {
+  const ext = { extensionUri: context.extensionUri, context };
+  if (format.renderer === 'image') inspectImage(target, ext);
+  else openTextPreview(target, ext);
+}
+
+function reflectMode(mode: 'code' | 'split' | 'preview'): void {
+  statusBar.text = `$(eye) UniPreview: ${modeLabel(mode)}`;
+  void vscode.commands.executeCommand('setContext', 'uPrev.previewMode', mode);
 }
 
 export function deactivate(): void { /* 全部 disposable 由 context.subscriptions 托管 */ }

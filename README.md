@@ -75,8 +75,8 @@ esbuild.mjs               # 双通道构建
 
 - 补齐组：双击文件直接进预览，不弹「Reopen With」。
 - 增强组：默认仍走内置；右键「Reopen With… → UniPreview」或 `Ctrl+Shift+V` 切换。
-- `Ctrl+Shift+V` 循环 **Code → Split → Preview**，状态记忆到 `workspaceState`（`uPrev.previewMode`）。为避免全局抢内置 Markdown 快捷键，keybinding 的 `when` 收紧为 `editorTextFocus && uPrev.supported`。
-- 右键 `.txt/.log` →「Open Text/Log Preview」；右键图片 →「Inspect Image」。
+- **右键直接预览（推荐）**：资源管理器中右键任意受支持文件，或在编辑器里右键 →「UniPreview: Open Preview」，一键进入本插件预览，不必反复点底部状态栏切换。`.txt/.log` 与图片也从同一入口打开增强视图（原专属右键项已合并，独立命令仍在命令面板可用）。
+- 底部状态栏 / `Ctrl+Shift+V` 仍是三态循环 **Code → Split → Preview**，状态记忆到 `workspaceState`（`uPrev.previewMode`）。为避免全局抢内置 Markdown 快捷键，keybinding 的 `when` 收紧为 `editorTextFocus && uPrev.supported`。
 - 工具条「导出 …」或命令 `UniPreview: Export Preview As...` 导出 HTML/CSV/SVG/PNG/JSON/TXT。
 
 ## 开发
@@ -92,9 +92,14 @@ npm run watch           # 开发监听
 npm run vsix            # clean + build + typecheck + smoke + layout-check + highlight-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.6.vsix`），用 `code --install-extension unipreview-1.1.6.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.7.vsix`），用 `code --install-extension unipreview-1.1.7.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.7
+- 新增右键「UniPreview: Open Preview」：资源管理器（全部 34 种受支持扩展名，`/i` 兼容大写后缀）与编辑器右键均可一键直达预览，替代反复点击底部状态栏循环三态。
+- 命令式格式（`.txt/.log`、图片）统一走该入口，原两个专属右键项合并，避免菜单重复；专属命令仍在命令面板可用。
+- 抽出 `applyMode()` 统一三态落地与状态回写，右键预览会把 `uPrev.previewMode` 与状态栏同步为 `Preview`。
 
 ### 1.1.6
 - 新增插件图标 `images/icon.png`（128×128 PNG），package.json 补 `icon` 字段。

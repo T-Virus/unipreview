@@ -2,7 +2,7 @@
   "name": "unipreview",
   "displayName": "UniPreview - 统一资源预览",
   "description": "一个插件统一承载 20+ 种项目资源预览：内置已有做增强不抢默认，内置没有从零补齐直接接管。纯前端离线渲染，零网络请求。",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "publisher": "T-Virus",
   "license": "MIT",
   "engines": {
@@ -162,6 +162,11 @@
         "category": "UniPreview"
       },
       {
+        "command": "uPrev.openPreview",
+        "title": "Open Preview",
+        "category": "UniPreview"
+      },
+      {
         "command": "uPrev.openTextPreview",
         "title": "Open Text/Log Preview",
         "category": "UniPreview"
@@ -187,26 +192,30 @@
     "menus": {
       "explorer/context": [
         {
-          "command": "uPrev.openTextPreview",
-          "when": "resourceExtname == .txt || resourceExtname == .log",
-          "group": "navigation"
-        },
-        {
-          "command": "uPrev.inspectImage",
-          "when": "resourceExtname == .png || resourceExtname == .jpg || resourceExtname == .jpeg || resourceExtname == .webp || resourceExtname == .gif || resourceExtname == .bmp || resourceExtname == .ico",
+          "command": "uPrev.openPreview",
+          "when": "resourceExtname =~ /^\\.(docx|xlsx|xlsm|csv|tsv|pptx|mermaid|mmd|drawio|dio|eps|epsf|epsi|icon|md|markdown|html|htm|svg|json|jsonc|jsonl|yaml|yml|pdf|png|jpg|jpeg|webp|gif|bmp|ico|txt|log)$/i",
           "group": "navigation"
         }
       ],
       "editor/context": [
         {
+          "command": "uPrev.openPreview",
+          "when": "uPrev.supported",
+          "group": "navigation@1"
+        },
+        {
           "command": "uPrev.toggle",
           "when": "uPrev.supported",
-          "group": "navigation"
+          "group": "navigation@2"
         }
       ],
       "commandPalette": [
         {
           "command": "uPrev.toggle",
+          "when": "uPrev.supported"
+        },
+        {
+          "command": "uPrev.openPreview",
           "when": "uPrev.supported"
         },
         {
