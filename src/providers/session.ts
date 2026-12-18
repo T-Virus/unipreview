@@ -14,6 +14,8 @@ import type { WebviewHost } from '../shared/webview';
 
 export interface Session {
   readonly host: WebviewHost;
+  /** 本次 webview 的 CSP nonce；srcdoc iframe 内的脚本需带它才能执行 */
+  readonly nonce: string;
   send(msg: ExtToWebMsg): void;
   /** 300ms 防抖刷新 */
   refresh(): void;
@@ -142,6 +144,7 @@ export function createSession(
 
   const session: Session = {
     host,
+    nonce: nonceValue,
     send,
     refresh,
     load,

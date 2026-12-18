@@ -92,9 +92,14 @@ npm run watch           # 开发监听
 npm run vsix            # clean + build + typecheck + smoke + layout-check + highlight-check + vsce package
 ```
 
-`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.7.vsix`），用 `code --install-extension unipreview-1.1.7.vsix` 安装。兼容 VS Code ≥ 1.84。
+`npm run vsix` 产出 `unipreview-<版本号>.vsix`（当前 `unipreview-1.1.8.vsix`），用 `code --install-extension unipreview-1.1.8.vsix` 安装。兼容 VS Code ≥ 1.84。
 
 ## 更新日志
+
+### 1.1.8
+- 修复 HTML 增强预览中目录 `#锚点` 点击无反应：沙箱 iframe 为不透明源，浏览器会静默丢弃片段导航；现注入片段导航 shim，在 iframe 内自行滚动到目标（不改动 sandbox 权限，且不干扰页面自带的锚点处理）。
+- 修复 HTML 资源改写把 `vscode://file/...` 等带 scheme 的链接误当相对路径改写的问题，报告里的“在 IDE 打开”链接恢复正常。
+- 为 `srcdoc` 内注入的桥接脚本补上 CSP nonce（否则在 `script-src` 带 nonce 时根本不会执行）。
 
 ### 1.1.7
 - 新增右键「UniPreview: Open Preview」：资源管理器（全部 34 种受支持扩展名，`/i` 兼容大写后缀）与编辑器右键均可一键直达预览，替代反复点击底部状态栏循环三态。

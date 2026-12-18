@@ -11,7 +11,7 @@ import { getByViewType } from '../registry';
 import { attachDispose, createSession } from './session';
 import type { ExtContext } from './binaryPreview';
 
-export type TextTransform = (text: string, host: WebviewHost) => unknown;
+export type TextTransform = (text: string, host: WebviewHost, nonce: string) => unknown;
 
 export function createTextProvider(
   viewType: string,
@@ -36,7 +36,7 @@ export function createTextProvider(
         const text = document.getText();
         const extName = path.extname(document.uri.fsPath).toLowerCase();
         const payload = transform
-          ? transform(text, host)
+          ? transform(text, host, session.nonce)
           : { kind: 'text', renderer: entry.renderer, text, ext: extName };
         s.send({ kind: 'data', payload, meta: { uri: document.uri.toString() } });
       });

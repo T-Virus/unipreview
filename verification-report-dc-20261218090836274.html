@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="report-project" content="dc（web-sdwan）">
+<meta name="report-scope" content="single">
+<meta name="report-id" content="VR-20261218010838417-dc">
+<meta name="report-change" content="">
+<title>需求：dc 审计日志与 Nginx 热部署前端功能 · 验证报告</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --text: #0f172a;
+    --text-2: #475569;
+    --muted: #94a3b8;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --brand: #2563eb;
+    --brand-2: #1d4ed8;
+    --brand-soft: #eff6ff;
+    --green: #047857;
+    --green-soft: #ecfdf5;
+    --green-border: #a7f3d0;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --amber-border: #fde68a;
+    --red: #b91c1c;
+    --red-soft: #fef2f2;
+    --red-border: #fecaca;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .05);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--brand); text-decoration: none; }
+  .page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 24px clamp(16px, 2.5vw, 48px) 80px;
+  }
+  .masthead {
+    position: relative;
+    overflow: hidden;
+    background: #0f172a;
+    color: #fff;
+    border-radius: 16px;
+    padding: 32px 32px 26px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, .18);
+  }
+  .masthead::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(620px 320px at 100% 0%, rgba(37, 99, 235, .38), transparent 60%),
+      radial-gradient(420px 240px at 0% 100%, rgba(14, 165, 233, .18), transparent 60%);
+    pointer-events: none;
+  }
+  .masthead > * { position: relative; }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #93c5fd;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .brand .mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #60a5fa, #2563eb);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  h1 { margin: 16px 0 6px; font-size: 30px; line-height: 1.25; letter-spacing: -.025em; font-weight: 700; }
+  .lede { margin: 0; color: #cbd5e1; font-size: 15px; max-width: none; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .12);
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+  .chip b { color: #fff; font-weight: 600; }
+  .print-btn {
+    margin-left: auto;
+    align-self: center;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, .1);
+    color: #e2e8f0;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .print-btn:hover { background: rgba(255, 255, 255, .16); }
+  .skip {
+    position: absolute; left: -9999px; top: 8px; z-index: 100;
+    padding: 8px 12px; border-radius: 8px; background: var(--brand); color: #fff;
+  }
+  .skip:focus { left: 12px; }
+  .toc {
+    position: sticky;
+    top: 12px;
+    z-index: 10;
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    margin: 18px 0 6px;
+    padding: 6px;
+    background: rgba(255, 255, 255, .88);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .toc a {
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .toc a:hover { background: var(--brand-soft); color: var(--brand-2); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .stat .label {
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .stat .value { margin-top: 6px; font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
+  .stat .value .badge { font-size: 13px; }
+  section { margin-top: 34px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+  .section-head h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; font-weight: 650; }
+  .section-head .hint { color: var(--muted); font-size: 12.5px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .card + .card { margin-top: 14px; }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .card-head h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+  .card-body { padding: 16px 20px; }
+  .muted { color: var(--muted); }
+  .empty { margin: 0; padding: 18px 20px; color: var(--muted); font-size: 13.5px; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; table-layout: auto; }
+  #results table { min-width: 1080px; }
+  #review table { min-width: 1120px; }
+  #acceptance table { min-width: 860px; }
+  #results td:nth-child(1) { min-width: 140px; }
+  #results td:nth-child(3) { min-width: 240px; white-space: nowrap; }
+  #results td:nth-child(4) { min-width: 240px; }
+  #results td:nth-child(5) { min-width: 300px; }
+  #review td:nth-child(2) { min-width: 150px; }
+  #review td:nth-child(3) { min-width: 260px; }
+  #review td:nth-child(4) { min-width: 300px; }
+  #review td:nth-child(5) { min-width: 280px; }
+  #acceptance td:nth-child(2),
+  #acceptance td:nth-child(3) { min-width: 240px; }
+  tbody td { overflow-wrap: break-word; }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 10px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+  }
+  tbody td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #f8fafc; }
+  td code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  td code { padding: 2px 6px; border-radius: 6px; background: #f1f5f9; color: #0f172a; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .ok { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+  .fail { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+  .warn { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+  .muted-badge, .badge.muted { background: #f1f5f9; color: #475569; border-color: var(--border); }
+  .info { background: var(--brand-soft); color: var(--brand-2); border-color: #bfdbfe; }
+  pre {
+    margin: 0;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    background: #0b1220;
+    color: #e2e8f0;
+    padding: 16px 18px;
+    overflow: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  pre code { padding: 0; background: none; color: inherit; font-size: inherit; }
+  .diff-add { color: #86efac; }
+  .diff-del { color: #fca5a5; }
+  .diff-meta { color: #93c5fd; }
+  details { border-top: 1px solid var(--border); }
+  details:first-of-type { border-top: 0; }
+  details summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    color: var(--brand-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "›"; font-size: 16px; line-height: 1; transition: transform .15s ease; }
+  details[open] summary::before { transform: rotate(90deg); }
+  details > pre, details > ol, details > p, details > .code-pair { margin: 0 16px 14px; }
+  details > pre { margin-top: 0; }
+  .code-pair p {
+    margin: 12px 0 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+  .code-wrap { position: relative; }
+  .code-wrap .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #cbd5e1;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  .code-wrap:hover .copy-btn, .code-wrap .copy-btn:focus { opacity: 1; }
+  .code-wrap .copy-btn:hover { background: #334155; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .signoff { margin-top: 12px; color: var(--muted); font-size: 13px; }
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  /* ==== 精准定位与快速诊断 ==== */
+  .toc-primary { color: var(--brand-2); font-weight: 600; }
+  .loc-link { color: var(--brand-2); border-bottom: 1px dashed #bfdbfe; }
+  .loc-link:hover { background: var(--brand-soft); }
+  .loc-link code { background: var(--brand-soft); color: var(--brand-2); }
+  .finding-extra { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 12px; }
+  .finding-extra b { color: var(--muted); font-weight: 600; }
+  .accept-id { color: var(--brand-2); background: var(--brand-soft) !important; }
+  .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .diag-card { border-color: #bfdbfe; box-shadow: 0 0 0 1px rgba(37,99,235,.08), var(--shadow); }
+  .diag-table { font-size: 13px; }
+  .diag-summary { margin: 0; }
+  .copy-btn-inline {
+    padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border-strong);
+    background: #fff; color: var(--brand-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .copy-btn-inline:hover { background: var(--brand-soft); }
+  .diff-code { border: 1px solid #1e293b; border-radius: 10px; background: #0b1220; color: #cbd5e1; padding: 14px 16px; overflow: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; }
+  .diff-code > span { display: block; white-space: pre; }
+  .diff-gutter { display: inline-block; min-width: 76px; margin-right: 14px; color: #475569; user-select: none; text-align: right; }
+  .diff-gutter .old-no { display: inline-block; width: 34px; }
+  .diff-gutter .new-no { display: inline-block; width: 34px; color: #64748b; }
+  @media (max-width: 720px) {
+    .page { padding: 20px 14px 56px; }
+    .masthead { padding: 24px 20px; border-radius: 14px; }
+    h1 { font-size: 24px; }
+    .toc { position: static; }
+    thead th { position: static; }
+  }
+  @media print {
+    @page { size: A4 landscape; margin: 10mm; }
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    .table-wrap { overflow: visible; }
+    table { min-width: 0; font-size: 10.5px; }
+    thead th { position: static; white-space: normal; }
+    tbody td { padding: 7px 9px; }
+    .masthead { box-shadow: none; }
+    .toc, .print-btn, .copy-btn, .skip { display: none; }
+    .card, .stat { box-shadow: none; }
+    details { border-top: 0; }
+    details summary { display: none; }
+    details > * { display: block !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到内容</a>
+<main class="page" id="main">
+  <header class="masthead">
+    <div class="brand"><span class="mark">TS</span> Trae Skills · 验证报告</div>
+    <h1>需求：dc 审计日志与 Nginx 热部署前端功能</h1>
+    <p class="lede">本轮实现与验证结果汇总</p>
+    <div class="meta">
+      <span class="chip">类型 <b>需求</b></span>
+      <span class="chip">工单 <b>—</b></span>
+      <span class="chip">分支 <b>dev_mcc_carrier_future_encryption</b></span>
+      <span class="chip">提交 <b>待提交（基于 c8a344f8982）</b></span>
+      <span class="chip">评审人 <b>—</b></span>
+      <span class="chip">项目 <b>dc（web-sdwan）</b></span>
+      <span class="chip">范围 <b>单项目</b></span>
+      <span class="chip">报告 ID <b>VR-20261218010838417-dc</b></span>
+      
+      <span class="chip">环境 <b>Windows 10 / Node v24.20.0 / npm</b></span>
+      <span class="chip">生成时间 <b>2026/12/18 15:21:24</b></span>
+      <span class="chip">Skill 版本 <b>1.11.3</b></span>
+      <span class="chip">报告 Schema <b>1</b></span>
+      <button type="button" class="print-btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Report sections">
+    <a href="#diagnosis" class="toc-primary">问题速览</a>
+    <a href="#scope">变更范围与影响面</a>
+    <a href="#callpaths">影响链路</a>
+    <a href="#focus">重点验证 / 风险热点</a>
+    <a href="#changes">代码查看</a>
+    <a href="#results">验证结果</a>
+    <a href="#review">代码 Review</a>
+    <a href="#acceptance">业务验收</a>
+    <a href="#dod">DoD 检查</a>
+    <a href="#risks">风险</a>
+    <a href="#rollback">回滚方案</a>
+    <a href="#evidence">证据</a>
+    <a href="#metrics">指标</a>
+    <a href="#conclusion">验收结论</a>
+    <a href="#locations">代码位置</a>
+    <a href="#notes">备注</a>
+  </nav>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="label">整体结果</div>
+      <div class="value"><span class="badge warn"><span class="dot"></span>部分待复测</span></div>
+    </div>
+    <div class="stat"><div class="label">通过</div><div class="value">4</div></div>
+    <div class="stat"><div class="label">失败</div><div class="value">0</div></div>
+    <div class="stat"><div class="label">待复测</div><div class="value">3</div></div>
+    <div class="stat"><div class="label">Review 发现</div><div class="value">1</div></div>
+  </div>
+
+  <section id="diagnosis">
+    <div class="section-head"><h2>问题速览</h2></div>
+    <div class="card diag-card">
+      <div class="card-head">
+        <span><strong>问题速览</strong> <span class="muted">· 一眼找到问题与对应代码</span></span>
+        <button type="button" class="copy-btn-inline" data-copy-source="diagnosis-text">复制诊断信息给开发</button>
+      </div>
+      <div class="card-body" style="padding-bottom:8px;">
+        <p class="diag-summary"><span class="badge ok"><span class="dot"></span>无阻塞问题</span></p>
+      </div>
+      <div class="table-wrap"><table class="diag-table"><thead><tr>
+        <th scope="col">级别</th><th scope="col">问题</th><th scope="col">代码位置</th>
+        <th scope="col">根因</th><th scope="col">本次引入</th><th scope="col">修复建议</th>
+      </tr></thead><tbody><tr>
+    <td><span class="badge muted"><span class="dot"></span>P3</span></td>
+    <td>为支持下载读取响应头与长耗时操作，公共请求层新增 downloadGet 并让 uploadPost 支持 timeout 覆盖</td>
+    <td><a class="loc-link" href="#finding-1" title="跳到 Review 详情"><code>src/utils/request.js</code></a></td>
+    <td>—</td>
+    <td><span class="badge fail">本次引入</span></td>
+    <td>增量改动，向后兼容；如后续其他模块也需要下载读取响应头可复用 downloadGet</td>
+  </tr></tbody></table></div>
+      
+      <pre id="diagnosis-text" class="visually-hidden"># 需求：dc 审计日志与 Nginx 热部署前端功能 — 问题定位诊断
+
+- 报告 ID：VR-20261218010838417-dc
+- 项目：dc（web-sdwan）
+- 提交：待提交（基于 c8a344f8982）
+- 整体结果：部分待复测
+
+## 需要开发排查的问题
+### [P3] 为支持下载读取响应头与长耗时操作，公共请求层新增 downloadGet 并让 uploadPost 支持 timeout 覆盖 @ src/utils/request.js
+- 代码位置：src/utils/request.js（IDE 打开：vscode://file/D:\Code\uap_dev\src\utils\request.js）
+- 修复建议：增量改动，向后兼容；如后续其他模块也需要下载读取响应头可复用 downloadGet（fixed）
+- 本次引入：是
+
+## 代码定位清单
+- src/utils/request.js ← 代码 Review（P3 为支持下载读取响应头与长耗时操作，公共请求层新增 downloadGet 并让 uploadPost 支持 timeout 覆盖；新增 downloadGet（GET blob 返回完整响应）；uploadPost 支持 timeout） [vscode://file/D:\Code\uap_dev\src\utils\request.js]
+- src/assets/lang/en-us.js ← 受影响文件（新增 auditLog 与 nginxHotReload 英文文案） [vscode://file/D:\Code\uap_dev\src\assets\lang\en-us.js]
+- src/assets/lang/zh-cn.js ← 受影响文件（新增 auditLog 与 nginxHotReload 中文文案） [vscode://file/D:\Code\uap_dev\src\assets\lang\zh-cn.js]
+- src/mock/menuData.js ← 受影响文件（用户已添加：菜单新增审计日志、Nginx热部署） [vscode://file/D:\Code\uap_dev\src\mock\menuData.js]
+- src/pages/mylogs/audit/formatter.js ← 受影响文件（请求头/请求内容/响应内容格式化工具） [vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\formatter.js]
+- src/pages/mylogs/audit/index.vue ← 受影响文件（审计日志列表查询（时间/方式/状态码/URL/命中规则）、分页、详情弹窗、加载/空/错误态、自适应当前语言） [vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\index.vue]
+- src/pages/system/hotreload/diffView.vue ← 受影响文件（结构化 diff 左右对照渲染，unified diff 回退 diff2html + sanitizeHtml） [vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\diffView.vue]
+- src/pages/system/hotreload/index.vue ← 受影响文件（配置预览/下载/复制、上传校验+diff、部署、热加载、变更历史筛选/分页/详情、回滚） [vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue]
+- src/router/index.js ← 受影响文件（用户已添加：路由 /log/audit 与 /system/hotreload） [vscode://file/D:\Code\uap_dev\src\router\index.js]
+- web-sdwan/NGINX_HOT_DEPLOY_SOLUTION.md ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\NGINX_HOT_DEPLOY_SOLUTION.md]
+- web-sdwan/REQUEST_AUDIT_AND_BASE64_SOLUTION.md ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\REQUEST_AUDIT_AND_BASE64_SOLUTION.md]
+- web-sdwan/src/assets/lang/en-us.js ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\assets\lang\en-us.js]
+- web-sdwan/src/assets/lang/zh-cn.js ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\assets\lang\zh-cn.js]
+- web-sdwan/src/mock/menuData.js ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\mock\menuData.js]
+- web-sdwan/src/pages/mylogs/audit/formatter.js ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\mylogs\audit\formatter.js]
+- web-sdwan/src/pages/mylogs/audit/index.vue ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\mylogs\audit\index.vue]
+- web-sdwan/src/pages/system/hotreload/diffView.vue ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\system\hotreload\diffView.vue]
+- web-sdwan/src/pages/system/hotreload/index.vue ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\system\hotreload\index.vue]
+- web-sdwan/src/router/index.js ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\router\index.js]
+- web-sdwan/src/utils/request.js ← 受影响文件 [vscode://file/D:\Code\uap_dev\web-sdwan\src\utils\request.js]</pre>
+    </div>
+  </section>
+
+  <section id="scope">
+    <div class="section-head"><h2>变更范围与影响面</h2></div>
+    <div class="card"><div class="card-body">
+  <div class="meta" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><span class="chip">范围 <b>单项目</b></span><span class="chip">项目 <b>dc（web-sdwan）</b></span><span class="chip">功能模块 <b>5</b></span><span class="chip">涉及接口 <b>10</b></span><span class="chip">字段说明 <b>10</b></span><span class="chip">受影响文件 <b>20</b></span></div>
+  <p><strong>范围说明：</strong>项目范围 dc（web-sdwan）：按 REQUEST_AUDIT_AND_BASE64_SOLUTION.md 第 12 节接口文档实现审计日志查询/详情页面；按 NGINX_HOT_DEPLOY_SOLUTION.md 第 11 节接口文档实现 Nginx 热部署页面。</p>
+  <p><strong>不涉及：</strong>不修改后端接口与网关实现；不修改 REQUEST_AUDIT 文档中涉及的 Base64 业务适配（web-sdwan 侧已在既有提交 7e889cda465 调整）；不新增依赖（复用已有 element-ui / dayjs / diff2html / vuex）</p>
+</div></div>
+<div class="card"><div class="card-head"><span>本次改了什么</span></div><div class="card-body"><ul style="margin:0;padding-left:18px;"><li>审计日志页面：新增审计日志条件分页查询、详情弹窗（请求头/请求内容/响应内容/异常信息）与加载/空/错误态</li><li>Nginx 热部署页面：新增配置预览/下载/复制、上传 .conf 校验（nginx -t）+ 结构化 diff、提交部署、热加载、变更历史与详情、回滚</li><li>配置差异展示组件：新增左右对照结构化 diff 渲染，缺失 structuredDiff 时回退 unified diff（diff2html + sanitizeHtml）</li><li>公共请求层：新增 downloadGet（GET 文件流并返回完整响应以读取 X-Config-Md5 / X-Config-LastModified / Content-Disposition），uploadPost 支持 timeout 覆盖</li><li>国际化：新增 auditLog 与 nginxHotReload 命名空间文案（中英文同步）</li><li>POST /api/gateway/audit/query：新增前端调用</li><li>GET /api/gateway/audit/{id}：新增前端调用</li><li>GET /api/gateway/nginx/conf/last/content：新增前端调用</li><li>GET /api/gateway/nginx/conf/last/download：新增前端调用</li><li>POST /api/gateway/nginx/conf/validate：新增前端调用</li><li>POST /api/gateway/nginx/conf/apply：新增前端调用</li><li>POST /api/gateway/nginx/reload：新增前端调用</li><li>POST /api/gateway/nginx/conf/history：新增前端调用</li><li>GET /api/gateway/nginx/conf/history/{id}：新增前端调用</li><li>POST /api/gateway/nginx/conf/rollback/{historyId}：新增前端调用</li><li>字段 startTime / endTime：新增对接</li><li>字段 method：新增对接</li><li>字段 url：新增对接</li><li>字段 responseStatus：新增对接</li><li>字段 matchedPattern：新增对接</li><li>字段 limit / offset：新增对接</li><li>字段 file：新增对接</li><li>字段 baseMd5：新增对接</li><li>字段 remark / reload：新增对接</li><li>字段 structuredDiff：新增渲染</li><li>路由：审计日志 /log/audit、Nginx热部署 /system/hotreload（路由与菜单已由用户添加）</li><li>菜单：src/mock/menuData.js 日志管理下新增审计日志、系统设置下新增 Nginx热部署（用户已添加）</li><li>公共请求层：src/utils/request.js 新增 downloadGet；uploadPost 支持 timeout 参数</li><li>国际化：zh-cn.js / en-us.js 新增 auditLog、nginxHotReload 命名空间</li></ul></div></div>
+<div class="card"><div class="card-head"><span>功能模块</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th scope="col">模块</th><th scope="col">位置</th><th scope="col">变更</th><th scope="col">影响</th><th scope="col">风险</th></tr></thead><tbody><tr><td>审计日志页面</td><td><code>src/pages/mylogs/audit/index.vue</code></td><td>新增审计日志条件分页查询、详情弹窗（请求头/请求内容/响应内容/异常信息）与加载/空/错误态</td><td>超级管理员可在日志管理-审计日志查看网关 REST 请求审计记录</td><td>依赖 gateway POST /api/gateway/audit/query 与 GET /api/gateway/audit/{id}，需联调</td></tr><tr><td>Nginx 热部署页面</td><td><code>src/pages/system/hotreload/index.vue</code></td><td>新增配置预览/下载/复制、上传 .conf 校验（nginx -t）+ 结构化 diff、提交部署、热加载、变更历史与详情、回滚</td><td>超级管理员可在系统设置-Nginx热部署在线管理 nginx.conf 并热加载</td><td>依赖 /api/gateway/nginx/** 全部接口，需联调；校验通过后才允许提交部署</td></tr><tr><td>配置差异展示组件</td><td><code>src/pages/system/hotreload/diffView.vue</code></td><td>新增左右对照结构化 diff 渲染，缺失 structuredDiff 时回退 unified diff（diff2html + sanitizeHtml）</td><td>校验结果与历史详情统一展示配置差异</td><td>结构化 diff 字段按文档 ADD/DELETE/CHANGE 约定渲染</td></tr><tr><td>公共请求层</td><td><code>src/utils/request.js</code></td><td>新增 downloadGet（GET 文件流并返回完整响应以读取 X-Config-Md5 / X-Config-LastModified / Content-Disposition），uploadPost 支持 timeout 覆盖</td><td>审计与热部署页面复用统一请求封装，不新增依赖</td><td>公共层增量改动，需回归依赖 uploadPost 的既有页面</td></tr><tr><td>国际化</td><td><code>src/assets/lang/zh-cn.js / src/assets/lang/en-us.js</code></td><td>新增 auditLog 与 nginxHotReload 命名空间文案（中英文同步）</td><td>页面支持中英文切换</td><td>无</td></tr></tbody></table></div></div></div>
+<div class="card"><div class="card-head"><span>涉及接口</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th scope="col">接口</th><th scope="col">方法</th><th scope="col">路径</th><th scope="col">变更</th><th scope="col">请求 / 响应</th><th scope="col">兼容性</th><th scope="col">风险</th></tr></thead><tbody><tr><td>审计日志分页查询</td><td>POST</td><td><code>/api/gateway/audit/query</code></td><td>新增前端调用</td><td>请求 {startTime,endTime,method,url,responseStatus,matchedPattern,limit,offset}；响应 {count,objects:[RequestAuditLog]}</td><td>按文档第 12.3 节字段原样对接</td><td>startTime/endTime 传 yyyy-MM-dd HH:mm:ss；url 含 SQL 注入字符时后端拒绝并提示</td></tr><tr><td>审计日志详情</td><td>GET</td><td><code>/api/gateway/audit/{id}</code></td><td>新增前端调用</td><td>路径参数 id；响应 RequestAuditLog（含 requestHeaders/requestBody/responseBody）</td><td>按文档第 12.4 节对接</td><td>记录不存在返回 null，页面展示未找到提示</td></tr><tr><td>获取最新 nginx.conf 内容</td><td>GET</td><td><code>/api/gateway/nginx/conf/last/content</code></td><td>新增前端调用</td><td>响应 {relativePath,exists,content,md5,lastModified}</td><td>按文档第 11.3 节 1）对接</td><td>初始化及刷新时更新基线 MD5，使旧校验结果失效</td></tr><tr><td>下载最新 nginx.conf</td><td>GET</td><td><code>/api/gateway/nginx/conf/last/download</code></td><td>新增前端调用</td><td>响应文件流；读取响应头 X-Config-Md5、X-Config-LastModified、Content-Disposition</td><td>按文档第 11.3 节 2）对接</td><td>浏览器响应头统一小写，已做大小写兼容读取</td></tr><tr><td>上传预校验</td><td>POST</td><td><code>/api/gateway/nginx/conf/validate</code></td><td>新增前端调用</td><td>multipart: file(.conf,&lt;=2MB) + baseMd5；响应 {allValid,results:[{nodeId,valid,conflict,errors,rawOutput,currentMd5,currentContent,baseMd5,diff,structuredDiff,errorMsg}]}</td><td>按文档第 11.3 节 3）对接，超时 120s</td><td>校验失败/冲突后端抛 ValidateException，页面展示错误信息并禁止提交</td></tr><tr><td>提交部署</td><td>POST</td><td><code>/api/gateway/nginx/conf/apply</code></td><td>新增前端调用</td><td>multipart: file + baseMd5 + remark + reload；响应 {historyId,diff,status,results:[...]}</td><td>按文档第 11.3 节 4）对接，超时 120s</td><td>仅校验通过后按钮可用；失败抛异常不写库不改配置</td></tr><tr><td>热加载 Nginx</td><td>POST</td><td><code>/api/gateway/nginx/reload</code></td><td>新增前端调用</td><td>无参数；响应 {results:[{nodeId,success,exitCode,output}]}</td><td>按文档第 11.3 节 5）对接，超时 60s</td><td>任一主机失败抛异常</td></tr><tr><td>变更历史分页查询</td><td>POST</td><td><code>/api/gateway/nginx/conf/history</code></td><td>新增前端调用</td><td>请求 {relativePath?,operator?,startTime?,endTime?,limit,offset}；响应 {count,objects:[...]}</td><td>按文档第 11.3 节 7）对接，时间转 ISO-8601 带时区</td><td>无</td></tr><tr><td>变更历史详情</td><td>GET</td><td><code>/api/gateway/nginx/conf/history/{id}</code></td><td>新增前端调用</td><td>响应单条历史记录，含 structuredDiff</td><td>按文档第 11.3 节 8）对接</td><td>无</td></tr><tr><td>回滚到历史版本</td><td>POST</td><td><code>/api/gateway/nginx/conf/rollback/{historyId}</code></td><td>新增前端调用</td><td>请求 JSON {remark?}；响应同 apply</td><td>按文档第 11.3 节 6）对接，超时 120s</td><td>仅 status=SUCCESS 的记录显示回滚入口</td></tr></tbody></table></div></div></div>
+<div class="card"><div class="card-head"><span>字段说明</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">含义</th><th scope="col">变更</th><th scope="col">必填</th><th scope="col">枚举 / 备注</th><th scope="col">风险</th></tr></thead><tbody><tr><td><code>startTime / endTime</code></td><td>string</td><td>请求时间范围（审计）/ 变更时间范围（历史，ISO-8601 带时区）</td><td>新增对接</td><td>否</td><td>审计页面 value-format=yyyy-MM-dd HH:mm:ss；历史页面 dayjs 转 YYYY-MM-DDTHH:mm:ssZ</td><td>—</td></tr><tr><td><code>method</code></td><td>string</td><td>HTTP 请求方式</td><td>新增对接</td><td>否</td><td>GET / POST / PUT / DELETE / PATCH / HEAD / OPTIONS</td><td>—</td></tr><tr><td><code>url</code></td><td>string</td><td>请求 URL 关键字（模糊匹配）</td><td>新增对接</td><td>否</td><td>—</td><td>—</td></tr><tr><td><code>responseStatus</code></td><td>int</td><td>响应状态码精确匹配（&gt;0 生效）</td><td>新增对接</td><td>否</td><td>—</td><td>—</td></tr><tr><td><code>matchedPattern</code></td><td>string</td><td>命中的审计白名单规则（精确匹配）</td><td>新增对接</td><td>否</td><td>—</td><td>—</td></tr><tr><td><code>limit / offset</code></td><td>int</td><td>分页大小（默认 25，最大 200）/ 偏移量</td><td>新增对接</td><td>否</td><td>—</td><td>—</td></tr><tr><td><code>file</code></td><td>File</td><td>上传的 nginx 配置文件（字段名 file）</td><td>新增对接</td><td>是</td><td>文件名须以 .conf 结尾，大小 &lt;= 2MB，非空</td><td>—</td></tr><tr><td><code>baseMd5</code></td><td>string</td><td>线上配置基线 MD5，用于冲突检测</td><td>新增对接</td><td>否</td><td>来自预览 md5 或下载响应头 X-Config-Md5</td><td>—</td></tr><tr><td><code>remark / reload</code></td><td>string / boolean</td><td>变更备注 / 写入后是否执行 reload（默认 true）</td><td>新增对接</td><td>否</td><td>—</td><td>—</td></tr><tr><td><code>structuredDiff</code></td><td>array</td><td>结构化差异块 {type,oldStartLine,oldLines,newStartLine,newLines}</td><td>新增渲染</td><td>否</td><td>校验结果与历史详情中用于左右对照渲染</td><td>—</td></tr></tbody></table></div></div></div>
+<div class="card"><div class="card-head"><span>其他影响面</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th scope="col">影响面</th><th scope="col">变更</th><th scope="col">风险</th></tr></thead><tbody><tr><td>路由</td><td>审计日志 /log/audit、Nginx热部署 /system/hotreload（路由与菜单已由用户添加）</td><td>直达 URL 与刷新由页面 mounted 初始化数据</td></tr><tr><td>菜单</td><td>src/mock/menuData.js 日志管理下新增审计日志、系统设置下新增 Nginx热部署（用户已添加）</td><td>动态菜单依赖后端菜单配置时需同步权限点</td></tr><tr><td>公共请求层</td><td>src/utils/request.js 新增 downloadGet；uploadPost 支持 timeout 参数</td><td>需回归既有使用 uploadPost 的上传页面</td></tr><tr><td>国际化</td><td>zh-cn.js / en-us.js 新增 auditLog、nginxHotReload 命名空间</td><td>无</td></tr></tbody></table></div></div></div>
+<div class="card"><div class="card-head"><span>受影响文件</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th scope="col">文件</th><th scope="col">变更类型</th><th scope="col">增 / 删</th><th scope="col">说明</th><th scope="col">风险</th></tr></thead><tbody><tr><td><code>src/assets/lang/en-us.js</code></td><td>修改</td><td>113 / 0</td><td>新增 auditLog 与 nginxHotReload 英文文案</td><td>无</td></tr><tr><td><code>src/assets/lang/zh-cn.js</code></td><td>修改</td><td>113 / 0</td><td>新增 auditLog 与 nginxHotReload 中文文案</td><td>无</td></tr><tr><td><code>src/mock/menuData.js</code></td><td>修改</td><td>13 / 3</td><td>用户已添加：菜单新增审计日志、Nginx热部署</td><td>非本次编码改动</td></tr><tr><td><code>src/pages/mylogs/audit/formatter.js</code></td><td>新增</td><td>122 / 0</td><td>请求头/请求内容/响应内容格式化工具</td><td>非法 JSON 或非文本内容保持原文</td></tr><tr><td><code>src/pages/mylogs/audit/index.vue</code></td><td>新增</td><td>738 / 0</td><td>审计日志列表查询（时间/方式/状态码/URL/命中规则）、分页、详情弹窗、加载/空/错误态、自适应当前语言</td><td>分页越界自动回退最后一页；详情请求用序号防竞态</td></tr><tr><td><code>src/pages/system/hotreload/diffView.vue</code></td><td>新增</td><td>244 / 0</td><td>结构化 diff 左右对照渲染，unified diff 回退 diff2html + sanitizeHtml</td><td>行内容使用插值渲染，避免脚本注入</td></tr><tr><td><code>src/pages/system/hotreload/index.vue</code></td><td>新增</td><td>1406 / 0</td><td>配置预览/下载/复制、上传校验+diff、部署、热加载、变更历史筛选/分页/详情、回滚</td><td>校验通过才允许提交；文件或基线 MD5 变化自动清空校验结果</td></tr><tr><td><code>src/router/index.js</code></td><td>修改</td><td>13 / 0</td><td>用户已添加：路由 /log/audit 与 /system/hotreload</td><td>非本次编码改动</td></tr><tr><td><code>src/utils/request.js</code></td><td>修改</td><td>21 / 0</td><td>新增 downloadGet（GET blob 返回完整响应）；uploadPost 支持 timeout</td><td>公共请求封装增量改动</td></tr><tr><td><code>web-sdwan/NGINX_HOT_DEPLOY_SOLUTION.md</code></td><td>新增</td><td>— / —</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/REQUEST_AUDIT_AND_BASE64_SOLUTION.md</code></td><td>新增</td><td>— / —</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/assets/lang/en-us.js</code></td><td>修改</td><td>129 / 0</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/assets/lang/zh-cn.js</code></td><td>修改</td><td>129 / 0</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/mock/menuData.js</code></td><td>修改</td><td>13 / 3</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/pages/mylogs/audit/formatter.js</code></td><td>新增</td><td>— / —</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/pages/mylogs/audit/index.vue</code></td><td>新增</td><td>— / —</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/pages/system/hotreload/diffView.vue</code></td><td>新增</td><td>— / —</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/pages/system/hotreload/index.vue</code></td><td>新增</td><td>— / —</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/router/index.js</code></td><td>修改</td><td>13 / 0</td><td>—</td><td>—</td></tr><tr><td><code>web-sdwan/src/utils/request.js</code></td><td>修改</td><td>26 / 1</td><td>—</td><td>—</td></tr></tbody></table></div></div></div>
+  </section>
+
+  
+
+  <section id="focus">
+    <div class="section-head"><h2>重点验证 / 风险热点</h2></div>
+    <div class="card"><div class="card-body" style="padding-bottom:8px;">以下是改动后最需要重点复测的部分。</div><div class="table-wrap"><table><thead><tr><th scope="col">级别</th><th scope="col">关注点</th><th scope="col">原因</th><th scope="col">验证建议</th></tr></thead><tbody><tr><td><span class="badge fail"><span class="dot"></span>P1</span></td><td>Nginx 提交部署前的校验约束</td><td>需求要求提交前必须完成语法校验（nginx -t）</td><td>未校验、校验失败、存在 MD5 冲突或更换文件后，提交部署按钮禁用/被拦截；校验通过后方可提交</td></tr><tr><td><span class="badge fail"><span class="dot"></span>P1</span></td><td>基线 MD5 冲突处理</td><td>防止并发/手工修改被覆盖</td><td>validate/apply 携带 baseMd5；冲突时展示提示并阻止提交；刷新配置或下载后基线更新且旧校验失效</td></tr><tr><td><span class="badge fail"><span class="dot"></span>P1</span></td><td>审计日志查询参数与分页</td><td>接口按文档第 12 节字段原样传递</td><td>请求体包含 startTime/endTime（yyyy-MM-dd HH:mm:ss）/method/url/responseStatus/matchedPattern/limit/offset；分页在刷新后保持筛选条件</td></tr><tr><td><span class="badge warn"><span class="dot"></span>P2</span></td><td>审计详情与明文内容展示性能</td><td>query/get 返回完整实体（含 headers/body），需控制展示与性能</td><td>详情弹窗按 GET /api/gateway/audit/{id} 加载；长内容滚动展示并可复制；空内容展示占位</td></tr><tr><td><span class="badge warn"><span class="dot"></span>P2</span></td><td>响应包装兼容</td><td>网关接口按文档直接返回业务数据，但不排除框架包装 status/resultBody</td><td>两种返回结构（raw / resultBody）均能正确解析 count/objects 与实体</td></tr><tr><td><span class="badge warn"><span class="dot"></span>P2</span></td><td>中英文切换与文案完整</td><td>新增页面文案全部走 i18n</td><td>zh-cn/en-us key 完全一致，切换语言后页面文案同步</td></tr><tr><td><span class="badge fail"><span class="dot"></span>P1</span></td><td>接口未联调：当前本地 uap 工作区未见对应 gateway audit/nginx 后端实现，页面按文档字段与返回结构实现，实际联调可能存在字段或错误结构差异</td><td>风险</td><td>页面兼容 raw 与 resultBody 包装；部署联调后按实际返回微调</td></tr><tr><td><span class="badge warn"><span class="dot"></span>P2</span></td><td>公共请求层改动：downloadGet 与 uploadPost timeout 参数</td><td>风险</td><td>增量且向后兼容；回归既有 uploadPost 上传页面</td></tr><tr><td><span class="badge warn"><span class="dot"></span>P2</span></td><td>审计查询接口返回整行实体含明文请求/响应内容，单页默认 25 条，大报文可能影响渲染性能</td><td>风险</td><td>详情弹窗使用滚动+复制，限制 pageSize 可选 15/25/50</td></tr><tr><td><span class="badge muted"><span class="dot"></span>P3</span></td><td>非超管调用后端返回 10000001 权限错误，页面未前置隐藏菜单</td><td>风险</td><td>沿用既有错误提示；如需菜单级隐藏需后端菜单/权限点配合</td></tr><tr><td><span class="muted">—</span></td><td>审计日志页面</td><td>功能模块</td><td>依赖 gateway POST /api/gateway/audit/query 与 GET /api/gateway/audit/{id}，需联调</td></tr><tr><td><span class="muted">—</span></td><td>Nginx 热部署页面</td><td>功能模块</td><td>依赖 /api/gateway/nginx/** 全部接口，需联调；校验通过后才允许提交部署</td></tr><tr><td><span class="muted">—</span></td><td>配置差异展示组件</td><td>功能模块</td><td>结构化 diff 字段按文档 ADD/DELETE/CHANGE 约定渲染</td></tr><tr><td><span class="muted">—</span></td><td>公共请求层</td><td>功能模块</td><td>公共层增量改动，需回归依赖 uploadPost 的既有页面</td></tr><tr><td><span class="muted">—</span></td><td>国际化</td><td>功能模块</td><td>无</td></tr><tr><td><span class="muted">—</span></td><td>审计日志分页查询</td><td>涉及接口</td><td>startTime/endTime 传 yyyy-MM-dd HH:mm:ss；url 含 SQL 注入字符时后端拒绝并提示</td></tr><tr><td><span class="muted">—</span></td><td>审计日志详情</td><td>涉及接口</td><td>记录不存在返回 null，页面展示未找到提示</td></tr><tr><td><span class="muted">—</span></td><td>获取最新 nginx.conf 内容</td><td>涉及接口</td><td>初始化及刷新时更新基线 MD5，使旧校验结果失效</td></tr><tr><td><span class="muted">—</span></td><td>下载最新 nginx.conf</td><td>涉及接口</td><td>浏览器响应头统一小写，已做大小写兼容读取</td></tr><tr><td><span class="muted">—</span></td><td>上传预校验</td><td>涉及接口</td><td>校验失败/冲突后端抛 ValidateException，页面展示错误信息并禁止提交</td></tr><tr><td><span class="muted">—</span></td><td>提交部署</td><td>涉及接口</td><td>仅校验通过后按钮可用；失败抛异常不写库不改配置</td></tr><tr><td><span class="muted">—</span></td><td>热加载 Nginx</td><td>涉及接口</td><td>任一主机失败抛异常</td></tr><tr><td><span class="muted">—</span></td><td>变更历史分页查询</td><td>涉及接口</td><td>无</td></tr><tr><td><span class="muted">—</span></td><td>变更历史详情</td><td>涉及接口</td><td>无</td></tr><tr><td><span class="muted">—</span></td><td>回滚到历史版本</td><td>涉及接口</td><td>仅 status=SUCCESS 的记录显示回滚入口</td></tr><tr><td><span class="muted">—</span></td><td>src/assets/lang/en-us.js</td><td>受影响文件</td><td>无</td></tr><tr><td><span class="muted">—</span></td><td>src/assets/lang/zh-cn.js</td><td>受影响文件</td><td>无</td></tr><tr><td><span class="muted">—</span></td><td>src/mock/menuData.js</td><td>受影响文件</td><td>非本次编码改动</td></tr><tr><td><span class="muted">—</span></td><td>src/pages/mylogs/audit/formatter.js</td><td>受影响文件</td><td>非法 JSON 或非文本内容保持原文</td></tr><tr><td><span class="muted">—</span></td><td>src/pages/mylogs/audit/index.vue</td><td>受影响文件</td><td>分页越界自动回退最后一页；详情请求用序号防竞态</td></tr><tr><td><span class="muted">—</span></td><td>src/pages/system/hotreload/diffView.vue</td><td>受影响文件</td><td>行内容使用插值渲染，避免脚本注入</td></tr><tr><td><span class="muted">—</span></td><td>src/pages/system/hotreload/index.vue</td><td>受影响文件</td><td>校验通过才允许提交；文件或基线 MD5 变化自动清空校验结果</td></tr><tr><td><span class="muted">—</span></td><td>src/router/index.js</td><td>受影响文件</td><td>非本次编码改动</td></tr><tr><td><span class="muted">—</span></td><td>src/utils/request.js</td><td>受影响文件</td><td>公共请求封装增量改动</td></tr></tbody></table></div></div>
+  </section>
+
+  <section id="changes">
+    <div class="section-head"><h2>代码查看</h2></div>
+    <div class="card"><p class="empty">未提供代码查看；运行 --run 可自动抓取 git diff。</p></div>
+  </section>
+
+  <section id="results">
+    <div class="section-head"><h2>验证结果</h2></div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">检查</th><th scope="col">状态</th><th scope="col">命令</th><th scope="col">说明</th><th scope="col">验证过程</th><th scope="col">耗时</th></tr></thead>
+          <tbody><tr>
+    <td>ESLint（本次改动文件）</td>
+    <td><span class="badge ok"><span class="dot"></span>通过</span></td>
+    <td><code>npx eslint src/pages/mylogs/audit/index.vue src/pages/system/hotreload/index.vue src/pages/system/hotreload/diffView.vue src/utils/request.js src/assets/lang/zh-cn.js src/assets/lang/en-us.js</code></td>
+    <td>0 error / 0 warning，退出码 0</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>在 web-sdwan 项目根目录执行 ESLint</li></ol><pre>eslint-exit:0</pre></details></td>
+    <td class="mono">—</td>
+  </tr>
+<tr>
+    <td>生产构建</td>
+    <td><span class="badge ok"><span class="dot"></span>通过</span></td>
+    <td><code>npm run build</code></td>
+    <td>webpack compiled successfully（仅存在 webpack 持久化缓存恢复告警，非本次改动引入）</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>在 web-sdwan 执行 npm run build</li></ol><pre>webpack compiled successfully</pre></details></td>
+    <td class="mono">—</td>
+  </tr>
+<tr>
+    <td>空白/冲突检查</td>
+    <td><span class="badge ok"><span class="dot"></span>通过</span></td>
+    <td><code>git diff --check</code></td>
+    <td>退出码 0，无空白错误</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>仓库根目录执行 git diff --check</li></ol><pre>diff-check-exit:0</pre></details></td>
+    <td class="mono">—</td>
+  </tr>
+<tr>
+    <td>国际化 key 一致性</td>
+    <td><span class="badge ok"><span class="dot"></span>通过</span></td>
+    <td><code>node 临时脚本校验 zh-cn.js / en-us.js key 及页面 $t 引用</code></td>
+    <td>zh/en 各 7739 个 key，双向缺失 0；新增页面引用的 key 全部存在</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>flat 展开两份语言包</li><li>比对 key 集合</li><li>扫描新增页面 $t 引用</li></ol><pre>zh keys 7739 en keys 7739; missing in en: []; missing in zh: []</pre></details></td>
+    <td class="mono">—</td>
+  </tr>
+<tr>
+    <td>审计日志页面联调（查询/分页/详情）</td>
+    <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+    <td><code>浏览器访问 /log/audit</code></td>
+    <td>本地未提供 gateway 审计接口环境，待部署环境复测</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>打开页面</li><li>按时间/方式/状态码/URL/命中规则查询</li><li>翻页/改页大小/刷新</li><li>打开详情并复制内容</li></ol><pre>未执行（无可用后端环境）</pre></details></td>
+    <td class="mono">—</td>
+  </tr>
+<tr>
+    <td>Nginx 热部署页面联调（预览/下载/校验/部署/热加载/历史/回滚）</td>
+    <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+    <td><code>浏览器访问 /system/hotreload</code></td>
+    <td>本地未提供 gateway nginx 接口与 sbi 环境，待部署环境复测</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>预览与刷新配置</li><li>下载并读取 MD5 响应头</li><li>上传 .conf 校验并查看 diff</li><li>提交部署</li><li>热加载</li><li>历史筛选/详情</li><li>回滚</li></ol><pre>未执行（无可用后端环境）</pre></details></td>
+    <td class="mono">—</td>
+  </tr>
+<tr>
+    <td>英文界面与语言切换检查</td>
+    <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+    <td><code>浏览器切换 English 访问两个页面</code></td>
+    <td>待部署环境复测</td>
+    <td><details><summary>查看过程与输出</summary><ol style="margin: 0 0 8px; padding-left: 18px;"><li>切换语言后检查列表、筛选、弹窗、按钮、提示文案</li></ol><pre>未执行（无可用后端环境）</pre></details></td>
+    <td class="mono">—</td>
+  </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="review">
+    <div class="section-head"><h2>代码 Review</h2></div>
+    <div class="card">
+      <div class="card-body" style="padding-bottom: 8px;"><strong>Review 结论：</strong>已完成自审与静态检查，未发现阻塞问题：接口路径/字段/错误提示均按两份文档对接；异步请求带序号防旧响应回填；弹窗关闭重置状态；文件/基线变化自动清空校验结果，保证提交前必校验。</div>
+      <div class="table-wrap"><table><thead><tr><th scope="col">级别</th><th scope="col">位置</th><th scope="col">问题</th><th scope="col">建议</th><th scope="col">代码参考</th></tr></thead><tbody><tr>
+    <td><span class="badge muted"><span class="dot"></span>P3</span></td>
+    <td><a class="loc-link" id="finding-1" href="vscode://file/D:\Code\uap_dev\src\utils\request.js" title="vscode://file/D:\Code\uap_dev\src\utils\request.js"><code>src/utils/request.js</code></a></td>
+    <td>为支持下载读取响应头与长耗时操作，公共请求层新增 downloadGet 并让 uploadPost 支持 timeout 覆盖<div class="finding-extra"></div></td>
+    <td>增量改动，向后兼容；如后续其他模块也需要下载读取响应头可复用 downloadGet</td>
+    <td>—</td>
+  </tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="acceptance">
+    <div class="section-head"><h2>业务验收</h2></div>
+    <div class="card"><div class="table-wrap"><table><thead><tr><th scope="col">项目</th><th scope="col">预期</th><th scope="col">实际</th><th scope="col">状态</th><th scope="col">代码位置</th></tr></thead><tbody><tr id="accept-A1">
+      <td><code class="accept-id">A1</code> 审计日志条件分页查询：请求体携带 startTime/endTime/method/url/responseStatus/matchedPattern/limit/offset，展示 count/objects</td>
+      <td>POST /api/gateway/audit/query 返回后列表与总数正确渲染，分页按 25/15/50 切换</td>
+      <td>代码已实现；本地无后端环境，未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\index.vue"><code>src/pages/mylogs/audit/index.vue</code></a></td>
+    </tr><tr id="accept-A2">
+      <td><code class="accept-id">A2</code> 审计日志详情：点击详情调用 GET /api/gateway/audit/{id}，展示基础信息、请求头、请求内容、响应内容、异常信息，可复制</td>
+      <td>弹窗展示完整字段，空内容显示占位，接口失败可重试</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\index.vue"><code>src/pages/mylogs/audit/index.vue</code></a></td>
+    </tr><tr id="accept-A3">
+      <td><code class="accept-id">A3</code> 审计日志四态与边界：loading/空/错误/成功；页码越界自动回退；快速切换请求旧响应不回填</td>
+      <td>请求失败出现重试提示；空数据显示暂无数据；越界页码回退最后一页</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\index.vue"><code>src/pages/mylogs/audit/index.vue</code></a></td>
+    </tr><tr id="accept-A4">
+      <td><code class="accept-id">A4</code> Nginx 配置预览与下载：GET /conf/last/content 展示内容/md5/lastModified；GET /conf/last/download 保存 last-nginx.conf 并读取 X-Config-Md5/X-Config-LastModified</td>
+      <td>预览内容正确显示；下载文件名与响应头 MD5 正确更新基线</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue"><code>src/pages/system/hotreload/index.vue</code></a></td>
+    </tr><tr id="accept-A5">
+      <td><code class="accept-id">A5</code> Nginx 上传文件约束：仅 .conf、非空、&lt;=2MB；更换文件/更新基线后清空校验结果</td>
+      <td>非法文件提示并清空选择；合法文件显示文件名与大小</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue"><code>src/pages/system/hotreload/index.vue</code></a></td>
+    </tr><tr id="accept-A6">
+      <td><code class="accept-id">A6</code> Nginx 预校验与 diff：POST /conf/validate（multipart file+baseMd5），展示节点结果/错误/校验输出/结构化 diff；冲突提示</td>
+      <td>校验通过 validated=true；冲突或失败禁止提交并展示错误信息；diff 左右对照正确</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue"><code>src/pages/system/hotreload/index.vue</code></a></td>
+    </tr><tr id="accept-A7">
+      <td><code class="accept-id">A7</code> Nginx 提交部署：仅校验通过后 POST /conf/apply（file+baseMd5+remark+reload），展示 historyId 与各节点结果，成功后刷新基线与历史</td>
+      <td>未校验按钮禁用；确认后提交；成功提示 historyId；失败由拦截器提示且不写库</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue"><code>src/pages/system/hotreload/index.vue</code></a></td>
+    </tr><tr id="accept-A8">
+      <td><code class="accept-id">A8</code> Nginx 热加载：POST /reload 确认后执行并展示各节点 success/exitCode/output</td>
+      <td>成功后弹窗展示各节点结果</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue"><code>src/pages/system/hotreload/index.vue</code></a></td>
+    </tr><tr id="accept-A9">
+      <td><code class="accept-id">A9</code> 变更历史：POST /conf/history 按 relativePath/operator/startTime/endTime 筛选分页；GET /conf/history/{id} 查看详情与结构化 diff；仅 SUCCESS 记录可回滚</td>
+      <td>筛选参数正确（时间 ISO-8601 带时区）；详情展示 diff/校验输出/热加载输出；回滚确认后调用 POST /conf/rollback/{historyId} 并刷新</td>
+      <td>代码已实现；未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue"><code>src/pages/system/hotreload/index.vue</code></a></td>
+    </tr><tr id="accept-A10">
+      <td><code class="accept-id">A10</code> 路由与菜单可达：/log/audit 与 /system/hotreload 已注册且菜单可见</td>
+      <td>菜单点击进入对应页面，页面标题正确</td>
+      <td>路由与菜单由用户添加，代码静态确认存在；浏览器未实跑</td>
+      <td><span class="badge warn"><span class="dot"></span>待复测</span></td>
+      <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\router\index.js"><code>src/router/index.js</code></a></td>
+    </tr><tr id="accept-A11">
+      <td><code class="accept-id">A11</code> 中英文文案：新增文案在 zh-cn.js 与 en-us.js 同步且页面引用 key 全部存在</td>
+      <td>zh/en key 完全一致，无缺失 key</td>
+      <td>静态校验通过：zh 7739 / en 7739，缺失 0，页面引用全部命中</td>
+      <td><span class="badge ok"><span class="dot"></span>通过</span></td>
+      <td>—</td>
+    </tr></tbody></table></div></div>
+  </section>
+
+  <section id="dod">
+    <div class="section-head"><h2>DoD 检查</h2></div>
+    <div class="card"><div class="table-wrap"><table><thead><tr><th scope="col">项目</th><th scope="col">状态</th></tr></thead><tbody><tr><td>需求拆解表中的每个验收项都有实际结果（未实跑项标注待复测）</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>单项目范围只改动 dc（web-sdwan）</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>新增路由/菜单已存在（用户已添加），文案中英文同步</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>无调试代码、mock 数据、临时开关、无关 diff</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>检查命令按 package.json 实际配置执行（npx eslint / npm run build）</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>构建/类型/lint/测试结果已记录（无 typeCheck/test 配置，未执行项已注明）</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>工程质量基线（可访问性/性能/安全/测试/可观测性）已检查</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>已自审 diff，无调试代码、无关改动、空白错误</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>项目要求的文档/CHANGELOG 已同步（如适用）</td><td><span class="badge muted"><span class="dot"></span>跳过</span></td></tr><tr><td>范围外问题已记录，未顺手修改</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>提交信息按 commit-convention 模板生成</td><td><span class="badge ok"><span class="dot"></span>通过</span></td></tr><tr><td>业务页面联调验收（审计日志、Nginx 热部署）</td><td><span class="badge warn"><span class="dot"></span>待复测</span></td></tr></tbody></table></div></div>
+  </section>
+
+  <section id="risks">
+    <div class="section-head"><h2>风险</h2></div>
+    <div class="card"><div class="card-body"><ul style="margin: 0; padding-left: 18px;"><li><span class="badge muted"><span class="dot"></span>P1</span> 接口未联调：当前本地 uap 工作区未见对应 gateway audit/nginx 后端实现，页面按文档字段与返回结构实现，实际联调可能存在字段或错误结构差异 — 页面兼容 raw 与 resultBody 包装；部署联调后按实际返回微调</li><li><span class="badge muted"><span class="dot"></span>P2</span> 公共请求层改动：downloadGet 与 uploadPost timeout 参数 — 增量且向后兼容；回归既有 uploadPost 上传页面</li><li><span class="badge muted"><span class="dot"></span>P2</span> 审计查询接口返回整行实体含明文请求/响应内容，单页默认 25 条，大报文可能影响渲染性能 — 详情弹窗使用滚动+复制，限制 pageSize 可选 15/25/50</li><li><span class="badge muted"><span class="dot"></span>P3</span> 非超管调用后端返回 10000001 权限错误，页面未前置隐藏菜单 — 沿用既有错误提示；如需菜单级隐藏需后端菜单/权限点配合</li></ul></div></div>
+  </section>
+
+  <section id="rollback">
+    <div class="section-head"><h2>回滚方案</h2></div>
+    <div class="card"><div class="card-body"><pre>本次均为前端页面前端新增文件与语言包、request.js 增量方法，可直接回退对应文件；不影响既有页面。</pre></div></div>
+  </section>
+
+  <section id="evidence">
+    <div class="section-head"><h2>证据</h2></div>
+    <div class="card"><p class="empty">未提供证据。</p></div>
+  </section>
+
+  <section id="metrics">
+    <div class="section-head"><h2>指标</h2></div>
+    <div class="card"><p class="empty">未提供指标。</p></div>
+  </section>
+
+  <section id="conclusion">
+    <div class="section-head"><h2>验收结论</h2></div>
+    <div class="card"><div class="card-body">
+      <div>代码实现与静态检查完成（ESLint 0 错误、npm run build 成功、i18n key 一致），业务页面联调因缺少后端环境标记待复测；待用户确认后按 commit-convention 生成提交并推送。</div>
+      <div class="signoff">签收：0001100986 · 2026-12-18</div>
+    </div></div>
+  </section>
+
+  <section id="notes">
+    <div class="section-head"><h2>备注</h2></div>
+    <div class="card"><div class="card-body"><ul style="margin: 0; padding-left: 18px;"><li>未实跑项写 not-run，禁止写通过</li><li>构建中的 webpack.cache.PackFileCacheStrategy 告警为既有缓存恢复问题，非本次改动引入</li><li>样式优化：审计日志与 Nginx 热部署页面改为 flex 自适应视口高度，表格/预览/历史区域按容器实际高度计算并在窗口缩放、筛选区折叠、页签切换时自动重算；弹窗宽度与内容高度自适应，表单/结果区响应式排版</li><li>审计日志详情由弹窗改为右侧抽屉展开，整体采用 Tab 排版（基本信息 / 请求头 / 请求内容 / 响应内容），代码内容区自适应抽屉高度内部滚动</li><li>审计日志详情内容格式化：请求头格式化为 Key: Value 逐行；请求/响应内容对 JSON 自动 2 空格缩进、表单 urlencoded 展开为 key: value，其余原样展示，复制按钮复制格式化后的内容</li><li>Nginx 热部署排版调整：配置预览重构为工具栏+元信息条+自适应代码区；上传部署去掉外层边框并修复表单项对齐/点击与拖拽选择；变更历史对齐审计日志列表（table-bar 列显隐/搜索/重置/刷新 + 自适应表格高度 + 序号列）</li><li>配置预览交互调整：刷新配置/下载配置/复制内容改为 code-panel 右上角图标按钮（固定悬浮、支持加载态），热加载 Nginx 移至 preview-meta 右侧圆形图标按钮</li><li>配置预览头部合并：移除 preview-head 与 title-text，文件路径/文件状态标签并入 preview-meta 同一行展示</li><li>Nginx 变更历史详情改为右侧抽屉 + Tab 排版（基本信息/配置差异/校验输出/热加载输出），支持输出复制与空态展示，回滚按钮置于抽屉头部</li><li>修复 Nginx 历史详情抽屉打开时误弹错误提示：响应拦截器仅将数字/数字字符串 status 视为统一包装业务状态，避免业务枚举 status=SUCCESS 被误判为错误；变更历史表格移除回滚按钮（保留抽屉内回滚）</li><li>上传部署表单对齐与样式优化：恢复 Element 标准小尺寸表单行高使标签与控件对齐；上传组件改为 32px 高 input 风格单行文件选择器（图标+文件名+大小+清除+右侧选择操作，支持拖拽/键盘）；MD5 复制按钮改为输入框后缀图标</li><li>Nginx 热部署新增“Nginx日志”页签：对接 GET /api/gateway/nginx/log（port 默认 28201、logType access/error、lines 默认 500 最大 1000），支持按节点展示日志文件状态/路径/行数/内容/错误信息与复制，首次进入页签自动加载并支持查询/重置/刷新</li><li>Nginx 日志端口改为下拉选择，限定 28101/28201/28202/28203/28301/28303（默认 28201）</li><li>Nginx 日志高度自适应：结果区 flex 填充剩余高度，节点日志卡片弹性分配高度、日志内容区内部滚动（移除固定 380px 限高）；日志查询区移除重置按钮</li></ul></div></div>
+  </section>
+
+  <section id="locations">
+    <div class="section-head"><h2>代码位置 <span class="hint">集中查看所有问题对应的源码位置</span></h2></div>
+    <div class="card"><div class="table-wrap"><table><thead><tr>
+      <th scope="col">代码位置</th><th scope="col">来源</th><th scope="col">说明</th><th scope="col">操作</th>
+    </tr></thead><tbody><tr>
+    <td><code>src/utils/request.js</code></td>
+    <td>代码 Review</td>
+    <td>P3 为支持下载读取响应头与长耗时操作，公共请求层新增 downloadGet 并让 uploadPost 支持 timeout 覆盖；新增 downloadGet（GET blob 返回完整响应）；uploadPost 支持 timeout</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\utils\request.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/assets/lang/en-us.js</code></td>
+    <td>受影响文件</td>
+    <td>新增 auditLog 与 nginxHotReload 英文文案</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\assets\lang\en-us.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/assets/lang/zh-cn.js</code></td>
+    <td>受影响文件</td>
+    <td>新增 auditLog 与 nginxHotReload 中文文案</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\assets\lang\zh-cn.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/mock/menuData.js</code></td>
+    <td>受影响文件</td>
+    <td>用户已添加：菜单新增审计日志、Nginx热部署</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\mock\menuData.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/pages/mylogs/audit/formatter.js</code></td>
+    <td>受影响文件</td>
+    <td>请求头/请求内容/响应内容格式化工具</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\formatter.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/pages/mylogs/audit/index.vue</code></td>
+    <td>受影响文件</td>
+    <td>审计日志列表查询（时间/方式/状态码/URL/命中规则）、分页、详情弹窗、加载/空/错误态、自适应当前语言</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\mylogs\audit\index.vue" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/pages/system/hotreload/diffView.vue</code></td>
+    <td>受影响文件</td>
+    <td>结构化 diff 左右对照渲染，unified diff 回退 diff2html + sanitizeHtml</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\diffView.vue" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/pages/system/hotreload/index.vue</code></td>
+    <td>受影响文件</td>
+    <td>配置预览/下载/复制、上传校验+diff、部署、热加载、变更历史筛选/分页/详情、回滚</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\pages\system\hotreload\index.vue" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>src/router/index.js</code></td>
+    <td>受影响文件</td>
+    <td>用户已添加：路由 /log/audit 与 /system/hotreload</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\src\router\index.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/NGINX_HOT_DEPLOY_SOLUTION.md</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\NGINX_HOT_DEPLOY_SOLUTION.md" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/REQUEST_AUDIT_AND_BASE64_SOLUTION.md</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\REQUEST_AUDIT_AND_BASE64_SOLUTION.md" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/assets/lang/en-us.js</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\assets\lang\en-us.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/assets/lang/zh-cn.js</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\assets\lang\zh-cn.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/mock/menuData.js</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\mock\menuData.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/pages/mylogs/audit/formatter.js</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\mylogs\audit\formatter.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/pages/mylogs/audit/index.vue</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\mylogs\audit\index.vue" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/pages/system/hotreload/diffView.vue</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\system\hotreload\diffView.vue" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/pages/system/hotreload/index.vue</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\pages\system\hotreload\index.vue" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/router/index.js</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\router\index.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr><tr>
+    <td><code>web-sdwan/src/utils/request.js</code></td>
+    <td>受影响文件</td>
+    <td>—</td>
+    <td><a class="loc-link" href="vscode://file/D:\Code\uap_dev\web-sdwan\src\utils\request.js" title="在 IDE 中打开">在 IDE 打开</a></td>
+  </tr></tbody></table></div></div>
+  </section>
+
+  <footer>
+    <span>由 verification-report.mjs 生成</span>
+    <span>未实跑写“待复测”，禁止写“通过”</span>
+  </footer>
+</main>
+<script>
+  document.querySelectorAll('pre').forEach(pre => {
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = '复制';
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText);
+        btn.textContent = '已复制';
+        setTimeout(() => { btn.textContent = '复制'; }, 1200);
+      } catch {
+        // 剪贴板不可用时保持原样
+      }
+    });
+    wrap.appendChild(btn);
+  });
+  // 诊断信息一键复制：普通用户把整段发给开发即可定位。
+  document.querySelectorAll('.copy-btn-inline[data-copy-source]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const target = document.getElementById(btn.getAttribute('data-copy-source'));
+      if (!target) return;
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(target.innerText);
+        btn.textContent = '已复制';
+        setTimeout(() => { btn.textContent = original; }, 1400);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    });
+  });
+</script>
+</body>
+</html>
